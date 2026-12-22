@@ -67,7 +67,7 @@ function vistas(doc,reg){
         if(h.length&&!ray&&red)vi.forEach((y,n)=>quita(y.t,n?'-'+n:''));
         else{const[a,b]=aW(vi.reduce((m,y)=>[Math.min(m[0],y.t[0]),Math.max(m[1],y.t[1])],[1/0,-1/0]));tope.set(c,Math.max(tope.get(c)??-1,b));if(a>TOL)tope.set(c.padre,Math.max(tope.get(c.padre)??-1,a));hay=true}
       }
-      if(!hay&&red&&!c.holes.length){ops.push({id,nom:'Taladro '+que+' pasante',vista:k,modo:'resta',caras:luz,f,w0:0,w1:f.wm,dudosa:true});avisos.push(`${que} en ${NOM[k].toLowerCase()}: no hay aristas que digan la profundidad, lo tomo como pasante.`)}
+      if(!hay&&red&&!c.holes.length){ops.push({id,nom:'Taladro '+que+' pasante',vista:k,modo:'resta',caras:luz,f,w0:0,w1:f.wm,dudosa:true});if(!doc.ents.some(e=>e.t==='C'&&e.prof>0&&Math.abs(e.r*2-(c.bb[2]-c.bb[0]))<TOL&&d(e.c,[(c.bb[0]+c.bb[2])/2,(c.bb[1]+c.bb[3])/2])<TOL))avisos.push(`${que} en ${NOM[k].toLowerCase()}: no hay aristas que digan la profundidad, lo tomo como pasante.`)}
     }
     let n=0;for(const[c,h]of tope)if(h<f.wm-TOL){ops.push({id:'t'+k[1]+':'+c.bb.map(x=>x.toFixed(1)).join(','),nom:`Rebaje a ${G.num(h)}`,vista:k,modo:'resta',caras:[{outer:c.outer,holes:c.holes}],f,w0:h,w1:f.wm});n++}
   }

@@ -32,7 +32,7 @@ const cua=(a,b)=>[[a,[b[0],a[1]]],[[b[0],a[1]],b],[b,[a[0],b[1]]],[[a[0],b[1]],a
 const otrosDe=e=>visibles().filter(x=>x.id!==e.id&&'LCA'.includes(x.t));
 function colisa(a,b,r){const k=G.ang(a,b),n=[-Math.sin(k),Math.cos(k)];return[G.L(G.add(a,n,r),G.add(b,n,r)),G.L(G.add(a,n,-r),G.add(b,n,-r)),G.A(a,r,k+Math.PI/2,k-Math.PI/2),G.A(b,r,k-Math.PI/2,k+Math.PI/2)]}
 const ejeCap=()=>App.doc.capas.eje?'eje':App.capa,cotaCap=()=>App.doc.capas.cota?'cota':App.capa;
-const mem={M:8,r:5,ch:2,df:10,h:20,n:6,txt:5};
+const mem={M:8,D:10,r:5,ch:2,df:10,h:20,n:6,txt:5};
 function*parejaLineas(q,hace){const a=yield{q:q+' Primera línea',ent:'L'};if(!a.e)return;App.sel.add(a.e.id);const b=yield{q:'Segunda línea',ent:'L',prev:()=>{const e=App.raton&&toca(...App.raton,'L');if(!e||e.id===a.e.id)return[];const k=hace(a,{e,p:aM(...App.raton)});return k?[k.arco,k.a,k.b]:[]}};App.sel.clear();if(!b.e||b.e.id===a.e.id)return;const k=hace(a,b);if(!k)return aviso('Con esas dos líneas no sale: comprueba que no sean paralelas y que quepa.');cambia(a.e,k.a);cambia(b.e,k.b);if(k.arco)mete(k.arco)}
 function*transforma(es,f){const id=new Set(es.map(e=>e.id)),pares=[];for(const e of es){const n=f(e);pares.push([e,n]);cambia(e,n)}asocia(pares,id)}
 function*regionesPide(q){App.resal=[];yield{q,region:true,fin:'Listo'};const r=App.resal;App.resal=[];return r}
@@ -46,14 +46,22 @@ const ORD={
  eje:{n:'Ejes de círculo',a:'ej',i:'M12 6a6 6 0 1 0 .01 0M12 2V22M2 12H22',*f(){for(;;){const v=yield{q:'Designa un círculo o arco',ent:'CA',fin:'Terminar'};if(!v.e)return;const{c,r}=v.e,d=r+3*esc();for(const u of[[d,0],[0,d]]){const l=ln(G.sub(c,u),G.add(c,u));l.la=ejeCap();mete(l)}}}},
  texto:{n:'Texto',a:'t',i:'M5 5H19M12 5V19',*f(){const p=(yield{q:'Punto de inserción',pt:true}).p;if(!p)return;const a=(yield{q:'Altura en papel (mm)',num:true,def:mem.txt}).n;mem.txt=a;const s=(yield{q:'Escribe el texto',txt:true}).s;if(s)mete({t:'T',p:[p],s,h:a*esc(),rot:0,la:App.capa==='cont'?'texto':App.capa})}},
  rayado:{n:'Rayado de corte',a:'h',i:'M4 4H20V20H4ZM4 12L12 4M4 20L20 4M12 20L20 12',*f(){const r=yield*regionesPide('Pincha dentro de las zonas a rayar');if(!r.length)return;const g=(yield{q:'Separación en papel (mm)',num:true,def:3}).n;for(const c of r)mete({t:'H',loops:[c.outer,...c.holes],g:g*esc(),an:45,la:App.doc.capas.ray?'ray':App.capa})}},
+ taladro:{n:'Taladro',a:'tal',i:'M8 3V14L12 18L16 14V3M4 3H20M12 1V22',*f(){const d=(yield{q:'Diámetro',num:true,def:mem.D}).n;if(!(d>0))return;mem.D=d;
+   const pf=(yield{q:'Profundidad, sin la punta',num:true,def:'pasante'}).n;if(pf!==undefined&&!(pf>0))return aviso('La profundidad tiene que ser mayor que 0.');let n=0,ul=null;const camb=[],r=d/2;
+   for(;;){const v=yield{q:'Centro del taladro',pt:true,centro:true,fin:'Terminar',prev:q=>[G.C(q,r)]};if(!v.p)break;const ya=App.doc.ents.filter(e=>e.t==='C'&&App.doc.capas[e.la].con&&G.dist(e.c,v.p)<1e-3).sort((a,b)=>a.r-b.r)[0];
+     if(ya&&ya.r<=r+1e-6){const a=G.clone(ya);camb.push({e:ya,r0:a.r});ya.r=r;delete ya.ros;if(pf)ya.prof=pf;else delete ya.prof;asocia([[a,ya]],new Set())}else{mete({...G.C(v.p,r,App.doc.capas[App.capa].con?App.capa:'cont'),...(pf?{prof:pf}:{})});if(!ya)for(const u of[[r+3*esc(),0],[0,r+3*esc()]])mete(G.L(G.sub(v.p,u),G.add(v.p,u),ejeCap()))}ul=v.p;n++}
+   if(!ul)return;App.reg=null;Rosca.ajusta(App.doc,regs(),camb);App.reg=null;const s=(n>1?n+'x ':'')+'<>'+(pf?' x '+G.num(pf):''),c=q=>({t:'D',k:'dia',p:[ul,G.pol(ul,r,G.ang(ul,q)),q],s,la:cotaCap()});const v=yield{q:'Posición del rótulo',pt:true,fin:'Sin rótulo',prev:q=>[c(q)]};if(v.p)mete(c(v.p))}},
  rosca:{n:'Rosca métrica',a:'ros',i:'M8 3H16V21H8ZM8 7L16 5M8 11L16 9M8 15L16 13M8 19L16 17',*f(){
    const t=(yield{q:'¿Qué quieres roscar?',ops:{A:'Agujero',E:'Eje o tornillo'},def:'A'}).o;
    if(t!=='E'){const d=(yield{q:'Métrica M',num:true,def:mem.M}).n;if(!(d>=1&&d<=300))return aviso('Escribe una métrica entre 1 y 300.');const p=(yield{q:`Paso (${G.num(Rosca.paso(d))} es el normal)`,num:true,def:Rosca.paso(d)}).n;if(!Rosca.valida(d,p))return aviso('Ese paso no vale para ese diámetro.');mem.M=d;
      const r=Rosca.broca(d,p)/2,ros={k:'int',d,p};let n=0,ul=null;const camb=[];
+     const pf=(yield{q:'Profundidad del taladro, sin la punta',num:true,def:'pasante'}).n;if(pf!==undefined&&!(pf>0))return aviso('La profundidad tiene que ser mayor que 0.');
+     const pr=(yield{q:'Profundidad de la rosca',num:true,def:pf?Math.max(p,Math.round((pf-3*p)*2)/2):'toda'}).n;if(pr!==undefined&&!(pr>0))return aviso('La profundidad tiene que ser mayor que 0.');if(pf&&pr>pf)return aviso('La rosca no puede ser más profunda que el taladro.');
+     if(pr)ros.prof=pr;
      for(;;){const v=yield{q:`Centro del agujero (broca Ø${G.num(r*2)})`,pt:true,centro:true,fin:'Terminar',prev:q=>[G.C(q,r),G.A(q,d/2,G.TAU*.265,G.TAU*.01)]};if(!v.p)break;
        const ya=App.doc.ents.filter(e=>e.t==='C'&&App.doc.capas[e.la].con&&G.dist(e.c,v.p)<1e-3).sort((a,b)=>a.r-b.r)[0];
-       if(ya){const a=G.clone(ya);camb.push({e:ya,r0:a.r});ya.r=r;ya.ros={...ros,r0:(a.ros&&a.ros.r0)||a.r};asocia([[a,ya]],new Set())}else{const c={...G.C(v.p,r,App.doc.capas[App.capa].con?App.capa:'cont'),ros:{...ros}};mete(c);for(const u of[[d/2+3*esc(),0],[0,d/2+3*esc()]])mete(G.L(G.sub(v.p,u),G.add(v.p,u),ejeCap()))}ul=v.p;n++;App.reg=null}
-     if(!ul)return;App.reg=null;Rosca.ajusta(App.doc,regs(),camb);App.reg=null;const s=(n>1?n+'x ':'')+Rosca.nombre(d,p),c=q=>({t:'D',k:'dia',p:[ul,G.pol(ul,d/2,G.ang(ul,q)),q],s,la:cotaCap()});const v=yield{q:`Posición del rótulo ${s}`,pt:true,fin:'Sin rótulo',prev:q=>[c(q)]};if(v.p)mete(c(v.p));return}
+       if(ya){const a=G.clone(ya);camb.push({e:ya,r0:a.r});ya.r=r;if(pf)ya.prof=pf;else delete ya.prof;ya.ros={...ros,r0:(a.ros&&a.ros.r0)||a.r};asocia([[a,ya]],new Set())}else{const c={...G.C(v.p,r,App.doc.capas[App.capa].con?App.capa:'cont'),ros:{...ros},...(pf?{prof:pf}:{})};mete(c);for(const u of[[d/2+3*esc(),0],[0,d/2+3*esc()]])mete(G.L(G.sub(v.p,u),G.add(v.p,u),ejeCap()))}ul=v.p;n++;App.reg=null}
+     if(!ul)return;App.reg=null;Rosca.ajusta(App.doc,regs(),camb);App.reg=null;const s=(n>1?n+'x ':'')+Rosca.rotulo(d,p,false,pr,r*2,pf),c=q=>({t:'D',k:'dia',p:[ul,G.pol(ul,d/2,G.ang(ul,q)),q],s,la:cotaCap()});const v=yield{q:`Posición del rótulo ${s}`,pt:true,fin:'Sin rótulo',prev:q=>[c(q)]};if(v.p)mete(c(v.p));return}
    const v=yield{q:'Designa la arista del cilindro, o su círculo visto de frente',ent:'LC'};if(!v.e)return;const e=v.e;let d,x=null;
    if(e.t==='C')d=e.r*2;else{x=Rosca.eje(e,App.doc);if(!x)return aviso('No encuentro una línea de eje paralela a esa arista. Dibújala en la capa Ejes y repite.',8000);d=x.d*2}
    const p=(yield{q:`M${G.num(d)}. Paso`,num:true,def:Rosca.paso(d)}).n;if(!Rosca.valida(d,p))return aviso('Ese paso no vale para ese diámetro.');const ros={k:'ext',p};
@@ -88,6 +96,8 @@ const ORD={
 };
 function*cotaR(k){const v=yield{q:'Designa un círculo o arco',ent:'CA'};if(!v.e)return;const{c,r}=v.e,d=p=>({t:'D',k,p:[c,G.pol(c,r,G.ang(c,p)),p],la:cotaCap()});const p=(yield{q:'Posición del texto',pt:true,prev:p=>[d(p)]}).p;if(p)mete(d(p))}
 function*modoOp(){if(!V3.malla&&!App.doc.ops.length)return'union';const v=yield{q:'¿Qué hago con el sólido?',ops:{A:'Añadir',Q:'Quitar',C:'Dejar lo común'},def:'A'};return{A:'union',Q:'resta',C:'comun'}[v.o]||'union'}
-function ponOp(o){o.id=nuevoId();const d=App.doc;if(d.modo==='vistas'&&(!App.res3||App.res3.error))d.modo='manual';d.ops.push(o);if(document.getElementById('visores').className==='v2')verModo('23')}
+/* un contorno dibujado dentro de otra extrusión la deja hueca ahí; si se vacía solo en parte, antes hay que rellenarlo */
+function rellena(o){const R=regs(),ca=o.sem.map(s=>G.caraEn(R,s)).filter(Boolean);for(const c of ca){if(ca.some(x=>x!==c&&x===c.padre))continue;const s=G.semilla(c);for(const x of App.doc.ops){if(x.modo==='resta')continue;const fs=x.sem.map(q=>G.caraEn(R,q)).filter(Boolean);if(!fs.includes(c)&&fs.some(k=>k.holes.some(h=>G.pip(h,s))))x.sem.push(s)}}}
+function ponOp(o){o.id=nuevoId();const d=App.doc;if(o.modo==='resta'&&!o.eje)rellena(o);if(d.modo==='vistas'&&(!App.res3||App.res3.error))d.modo='manual';d.ops.push(o);if(document.getElementById('visores').className==='v2')verModo('23')}
 const ALIAS={linea:'linea','línea':'linea',circulo:'circulo',cc:'copiar',d:'mover',mi:'simetria',o:'desfase',tr:'recortar',rr:'recortar',ex:'alargar',f:'empalme',e:'borrar',ro:'girar',cp:'copiar',sc:'escalar',roscado:'rosca',acolin:'cota',som:'rayado'};
 for(const[k,o]of Object.entries(ORD))if(o){ALIAS[k]=k;ALIAS[o.a]=k}

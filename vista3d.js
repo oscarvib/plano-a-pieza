@@ -15,7 +15,8 @@ V3.ops=()=>{const d=App.doc,reg=regs();let ops=[],res={avisos:[]};
   if(d.modo==='vistas'){res=S.vistas(d,reg);if(res.error){if(!d.ops.length)return res;res.avisos=[res.error]}else ops=res.ops.map(o=>({...o,...(d.ovr[o.id]||{}),auto:true}))}
   for(const o of d.ops){const q=o.sem.map(s=>G.caraEn(reg,s)),caras=[...new Set(q.filter(Boolean))];let f=null;if(res.M&&caras.length)for(const k of['planta','alzado','perfil']){const g=res.M[k];if(g&&caras.every(c=>c.bb[0]>=g.b[0]-.05&&c.bb[1]>=g.b[1]-.05&&c.bb[2]<=g.b[2]+.05&&c.bb[3]<=g.b[3]+.05))f=g}
     ops.push({...o,caras,f,perdida:!caras.length})}
-  const q=Rosca.ops(d,ops,res.M);if(q.ops.length||q.avisos.length){ops=[...ops,...q.ops.map(o=>({...o,...(d.ovr[o.id]||{})}))];res.avisos=[...(res.avisos||[]),...q.avisos]}
+  const tl=Taladro.aplica(d,ops);ops=tl.ops;if(tl.avisos.length)res.avisos=[...(res.avisos||[]),...tl.avisos];
+  const q=Rosca.ops(d,ops,res.M,tl.mapa);if(q.ops.length||q.avisos.length){ops=[...ops,...q.ops.map(o=>({...o,...(d.ovr[o.id]||{})}))];res.avisos=[...(res.avisos||[]),...q.avisos]}
   res.lista=ops;return res};
 V3.haz=()=>{
   const r=V3.ops();App.res3=r;App.vis=r.v||null;let s=null,liso=null; // liso: el sólido sin hélices, para dibujar solo las aristas de la pieza
@@ -65,6 +66,7 @@ function pan3(){const d=App.doc,r=App.res3||{lista:[]},k=[];
     k.push(h('div',{className:'op'+(o.off?' off':'')},h('div',{className:'cab'},h('input',{type:'checkbox',checked:!o.off,'aria-label':'Usar '+o.nom,onchange:e=>{set({off:!e.target.checked});guardarHist()}}),h('span',{},o.nom+(o.vista&&!o.base?` · ${S.NOM[o.vista].toLowerCase()}`:'')),
       o.auto?(d.ovr[o.id]?h('button',{className:'ic',title:'Volver a lo que dice el plano',onclick:()=>{delete d.ovr[o.id];guardarHist()}},'Restaurar'):null):h('button',{title:'Eliminar la operación','aria-label':'Eliminar '+o.nom,onclick:()=>{d.ops=d.ops.filter(x=>x.id!==o.id);guardarHist()}},'✕')),
       o.perdida?h('small',{className:'err'},'Su contorno ya no está cerrado en el plano.'):null,
+      o.ciego||(o.rosca&&o.rosca.k==='int'&&o.rosca.c)?h('div',{className:'val',style:'grid-template-columns:1.6fr 1fr'},h('small',{},o.ciego?'Profundidad del taladro':'Profundidad de la rosca'),campo('',Math.abs(o.w1-o.w0),v=>{const e=d.ents.find(x=>x.id===o.ent);if(!e||!(v>0))return;delete d.ovr[o.id];if(o.ciego)e.prof=v;else e.ros.prof=v}).lastChild):
       o.base?null:h('div',{className:'val'},o.rosca?h('small',{},'Tramo roscado'):h('label',{},h('small',{},'Tipo'),elige('',o.modo,[['union','Añadir'],['resta','Quitar'],['comun','Común']],v=>set({modo:v}))),...(o.eje?[n('Grados','grados')]:[n('Desde','w0'),n('Hasta','w1')]))))}
   $('p3').replaceChildren(...k)}
 const MAT=[['7850','Acero'],['8000','Acero inoxidable'],['7200','Fundición gris'],['2700','Aluminio'],['8800','Bronce'],['8500','Latón'],['4430','Titanio'],['1140','Nailon'],['1410','POM']];
