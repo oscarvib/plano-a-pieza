@@ -72,6 +72,8 @@ function vistas(doc,reg){
 }
 
 /* ---- ejecución ---- */
+const alturas=(o,f)=>{let a=Math.min(o.w0,o.w1),b=Math.max(o.w0,o.w1);if(b-a>1e-6&&o.modo==='resta'&&o.vista){if(a<TOL)a-=1;if(b>f.wm-TOL)b+=1}return[a,b]};
+const MARCO={b:[0,0],O:[0,0,0],U:[1,0,0],V:[0,1,0],W:[0,0,1]};
 function solido(MF,ops,orig){
   const {CrossSection,Manifold}=MF,basura=[],g=x=>(basura.push(x),x);let r=null;
   const seccion=caras=>{let s=null;for(const c of caras){const q=g(CrossSection.ofPolygons([c.outer,...c.holes],'EvenOdd'));s=s?g(s.add(q)):q}return s};
@@ -79,7 +81,7 @@ function solido(MF,ops,orig){
   try{
     for(const o of ops){
       if(o.off||!o.caras.length)continue;let m;
-      const f=o.f||{b:[0,0],O:[0,0,0],U:[1,0,0],V:[0,1,0],W:[0,0,1]};
+      const f=o.f||MARCO;
       if(o.eje){
         const[p,q]=o.eje,t=G.uni(G.sub(q,p));let n=[-t[1],t[0]],lado=0;
         for(const c of o.caras)for(const l of[c.outer]){const a=Math.abs(G.area(l)),z=l.reduce((s,v)=>s+(v[0]-p[0])*n[0]+(v[1]-p[1])*n[1],0)/l.length;lado+=a*z}
@@ -87,8 +89,7 @@ function solido(MF,ops,orig){
         const loc=o.caras.map(c=>({outer:c.outer.map(v=>[(v[0]-p[0])*n[0]+(v[1]-p[1])*n[1],(v[0]-p[0])*t[0]+(v[1]-p[1])*t[1]]),holes:c.holes.map(h=>h.map(v=>[(v[0]-p[0])*n[0]+(v[1]-p[1])*n[1],(v[0]-p[0])*t[0]+(v[1]-p[1])*t[1]]))}));
         m=g(g(seccion(loc).revolve(96,Math.min(360,o.grados||360))).transform([n[0],n[1],0,0,0,0,k,0,t[0],t[1],0,0,p[0],p[1],0,1]));
       }else{
-        let a=Math.min(o.w0,o.w1),b=Math.max(o.w0,o.w1);if(b-a<1e-6)continue;
-        if(o.modo==='resta'&&o.vista){if(a<TOL)a-=1;if(b>f.wm-TOL)b+=1}
+        const[a,b]=alturas(o,f);if(b-a<1e-6)continue;
         m=g(g(seccion(o.caras).extrude(b-a)).translate([0,0,a]));
       }
       m=g(m.transform(mat(f)));
@@ -110,6 +111,6 @@ function masas({v,t},ro){
   c=c.map(x=>x/V);const m=V*1e-9*ro,Q=(n,x,y)=>(q[n]-V*c[x]*c[y])*1e-15*ro,xx=Q(0,0,0),yy=Q(1,1,1),zz=Q(2,2,2);
   return{V,S:s,m,c,I:[yy+zz,xx+zz,xx+yy],P:[-Q(3,0,1),-Q(4,1,2),-Q(5,0,2)]};
 }
-Object.assign(S,{contorno,detectar,vistas,solido,malla,masas,NOM});
+Object.assign(S,{alturas,MARCO,contorno,detectar,vistas,solido,malla,masas,NOM});
 }
 if(typeof module!=='undefined')module.exports=S;

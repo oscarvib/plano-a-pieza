@@ -20,7 +20,7 @@ V3.haz=()=>{
   const r=V3.ops();App.res3=r;App.vis=r.v||null;let s=null;
   if(!r.error&&M){try{s=S.solido(M,r.lista)}catch(e){console.error(e);r.error='No he podido construir el sólido con estas operaciones.'}}
   V3.malla=null;V3.err=r.error;
-  if(s){const m=S.malla(s);V3.malla=m;const b=s.boundingBox();rmin=b.min;rmax=b.max;let v=m;const e=$('corte').value;
+  if(s){const m=S.malla(s);V3.malla=m;V3.vol=s.volume();const b=s.boundingBox();rmin=b.min;rmax=b.max;let v=m;const e=$('corte').value;
     if(e!==''){const i=+e,n=[0,0,0];n[i]=i===1?1:-1;const pos=rmin[i]+(rmax[i]-rmin[i])*$('corteV').value/100,q=s.trimByPlane(n,n[i]*pos);v=S.malla(q);q.delete()}
     muestra3(v);s.delete()}else if(ren){grupo.clear();redraw()}
   $('m3').textContent=s||!M?(M&&ren?'':$('m3').textContent):r.error||(App.doc.modo==='manual'?'Dibuja un contorno cerrado y usa Extruir o Revolucionar.':'Aún no hay sólido.');

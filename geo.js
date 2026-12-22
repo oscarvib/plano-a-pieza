@@ -98,16 +98,17 @@ function regiones(ents){
       for(let q=0;q<=n;q++)pts.push(punto(e,ts[k]+(ts[k+1]-ts[k])*q/n));
       const a=nodo(pts[0]),b=nodo(pts[n]);if(a===b)continue;pts[0]=nodos[a];pts[n]=nodos[b];
       const m=punto(e,(ts[k]+ts[k+1])/2),key=Math.min(a,b)+'-'+Math.max(a,b),v=visto.get(key)||[];
-      if(v.some(o=>dist(o,m)<5e-3))continue;v.push(m);visto.set(key,v);ar.push({a,b,pts});
+      if(v.some(o=>dist(o,m)<5e-3))continue;v.push(m);visto.set(key,v);ar.push({a,b,pts,cv:e.t==='L'?{a:pts[0],b:pts[n]}:{a:pts[0],b:pts[n],m:pts[n>>1],c:e.c,r:e.r}});
     }
   });
   for(let ok=false;!ok;){ok=true;const g=new Map();for(const e of ar){g.set(e.a,(g.get(e.a)||0)+1);g.set(e.b,(g.get(e.b)||0)+1)}const n=ar.filter(e=>g.get(e.a)>1&&g.get(e.b)>1);if(n.length<ar.length)ok=false;ar=n}
   const he=[],sal=new Map();
-  ar.forEach(e=>{const i=he.length;he.push({de:e.a,a:e.b,pts:e.pts,tw:i+1},{de:e.b,a:e.a,pts:[...e.pts].reverse(),tw:i});for(const k of[i,i+1]){const h=he[k];h.an=ang(h.pts[0],h.pts[1]);sal.has(h.de)?sal.get(h.de).push(k):sal.set(h.de,[k])}});
+  ar.forEach(e=>{const i=he.length;he.push({de:e.a,a:e.b,pts:e.pts,tw:i+1,cv:e.cv},{de:e.b,a:e.a,pts:[...e.pts].reverse(),tw:i,cv:vuelta(e.cv)});for(const k of[i,i+1]){const h=he[k];h.an=ang(h.pts[0],h.pts[1]);sal.has(h.de)?sal.get(h.de).push(k):sal.set(h.de,[k])}});
   for(const v of sal.values()){v.sort((x,y)=>he[x].an-he[y].an);v.forEach((k,i)=>he[k].i=i)}
   const pos=[],neg=[];
-  he.forEach((h,k)=>{if(h.u)return;const l=[];let c=k;while(!he[c].u){const o=he[c];o.u=1;l.push(...o.pts.slice(0,-1));const v=sal.get(o.a);c=v[(he[o.tw].i-1+v.length)%v.length]}
-    const s=area(l);if(s>1e-4)pos.push({outer:l,holes:[],area:s,nd:h.de});else if(s<-1e-4)neg.push({outer:l.reverse(),area:-s,nd:h.de,padre:null})});
+  he.forEach((h,k)=>{if(h.u)return;const l=[],cv=[];let c=k;while(!he[c].u){const o=he[c];o.u=1;cv.push(o.cv);l.push(...o.pts.slice(0,-1));const v=sal.get(o.a);c=v[(he[o.tw].i-1+v.length)%v.length]}
+    const s=area(l);l.cv=s>0?cv:cv.reverse().map(vuelta); // curvas exactas del contorno, para STEP
+    if(s>1e-4)pos.push({outer:l,holes:[],area:s,nd:h.de});else if(s<-1e-4)neg.push({outer:l.reverse(),area:-s,nd:h.de,padre:null})});
   // componentes conexas
   const uf=nodos.map((_,i)=>i),f=x=>{while(uf[x]!==x)x=uf[x]=uf[uf[x]];return x};ar.forEach(e=>uf[f(e.a)]=f(e.b));
   pos.forEach(p=>{p.comp=f(p.nd);p.bb=caja(p.outer)});neg.forEach(n=>{n.comp=f(n.nd);n.bb=caja(n.outer)});
@@ -115,6 +116,7 @@ function regiones(ents){
   for(const p of pos){p.sil=neg.find(n=>n.comp===p.comp&&pip2(n,p));p.padre=p.sil?p.sil.padre:null}
   return{caras:pos,siluetas:neg};
 }
+const vuelta=c=>({...c,a:c.b,b:c.a});
 const pip2=(n,p)=>n.bb[0]<=p.bb[0]+.01&&n.bb[2]>=p.bb[2]-.01&&n.bb[1]<=p.bb[1]+.01&&n.bb[3]>=p.bb[3]-.01;
 const enCara=(f,p)=>pip(f.outer,p)&&!f.holes.some(h=>pip(h,p));
 const caraEn=(r,p)=>{let m=null;for(const f of r.caras)if((!m||f.area<m.area)&&enCara(f,p))m=f;return m};
