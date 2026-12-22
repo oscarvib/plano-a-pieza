@@ -71,7 +71,8 @@ function pintaYa(){
   const pr=Cmd.previa();if(pr.length){cx.strokeStyle=cx.fillStyle=tema.az;cx.lineWidth=1.3;for(const e of pr)trazaPrims(cx,G.prims({...e,h:e.h||App.doc.cotaH},e.t==='T'?1:esc()),z,aP)}
   if(App.vent){const[a,b]=App.vent;cx.strokeStyle=cx.fillStyle=tema.az;cx.setLineDash(b[0]<a[0]?[5,4]:[]);cx.globalAlpha=.12;cx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);cx.globalAlpha=1;cx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);cx.setLineDash([])}
   if(App.raton&&Cmd.quierePunto()){
-    cx.setLineDash([3,4]);cx.strokeStyle=tema.az;cx.lineWidth=1;const p=aP(App.pt);for(const g of App.guias){const s=aP(g);cx.beginPath();cx.moveTo(...s);cx.lineTo(...p);cx.stroke()}cx.setLineDash([]);
+    cx.setLineDash([3,4]);cx.strokeStyle=tema.az;cx.lineWidth=1;const p=aP(App.pt);for(const g of App.guias){const fija=g===App.bloq;cx.lineWidth=fija?2:1;cx.beginPath();if(fija&&!g.via){const e=1-g.ax;const a=[...p],b=[...p];a[e]=0;b[e]=e?H:W;cx.moveTo(...a);cx.lineTo(...b)}else{cx.moveTo(...aP(g.q));if(g.via)cx.lineTo(...aP(g.via));cx.lineTo(...p)}cx.stroke();const q=aP(g.q);cx.beginPath();cx.arc(q[0],q[1],3,0,7);cx.stroke()}cx.setLineDash([]);
+    if(App.guias.length){cx.fillStyle=tema.az;cx.font='13px Inter,sans-serif';cx.textAlign='left';cx.fillText(App.bloq?'Proyección fija: engancha otro punto':'Mayús: fijar proyección',p[0]+12,p[1]+(App.snap?38:22));if(App.bloq){cx.beginPath();cx.arc(p[0],p[1],4,0,7);cx.fill()}}
     if(App.snap){const s=aP(App.snap.p);cx.strokeStyle=cx.fillStyle=tema.osc?'#ffb02e':'#d14a00';cx.lineWidth=2;cx.beginPath();const k=App.snap.k;if(k==='Centro'||k==='Tangente')cx.arc(s[0],s[1],6,0,7);else if(k==='Medio'){cx.moveTo(s[0]-7,s[1]+5);cx.lineTo(s[0]+7,s[1]+5);cx.lineTo(s[0],s[1]-7);cx.closePath()}else if(k==='Intersección'){cx.moveTo(s[0]-6,s[1]-6);cx.lineTo(s[0]+6,s[1]+6);cx.moveTo(s[0]+6,s[1]-6);cx.lineTo(s[0]-6,s[1]+6)}else if(k==='Cuadrante'){cx.moveTo(s[0],s[1]-7);cx.lineTo(s[0]+7,s[1]);cx.lineTo(s[0],s[1]+7);cx.lineTo(s[0]-7,s[1]);cx.closePath()}else cx.rect(s[0]-6,s[1]-6,12,12);cx.stroke();cx.font='13px Inter,sans-serif';cx.textAlign='left';cx.fillText(k,s[0]+12,s[1]+20)}
     const r=Cmd.r;if(r&&r.base){const d=G.dist(r.base,App.pt),a=G.nz(G.ang(r.base,App.pt))*180/Math.PI,s=aP(App.pt);if(d>1e-6){cx.fillStyle=tema.az;cx.font='13px Inter,sans-serif';cx.textAlign='left';cx.fillText(`${G.num(d)}  ∠${G.num(a,1)}°`,s[0]+12,s[1]-12)}}
   }
@@ -94,14 +95,29 @@ function apunta(sx,sy,base,sinRef){
     for(const e of cer)if(e.c)pr(e.c,'Centro',.9);
     if(!best)for(const e of junto)if(e.c&&App.reqCentro)best={p:e.c,k:'Centro',d:0};
   }
-  if(best){App.snap=best;if(!App.pista.some(p=>G.dist(p,best.p)<1e-6)){App.pista.push(best.p);if(App.pista.length>4)App.pista.shift()}return best.p}
-  let p=[...m];
-  if(base&&App.orto){Math.abs(m[0]-base[0])>=Math.abs(m[1]-base[1])?p[1]=base[1]:p[0]=base[0]}
-  if(App.ref&&!sinRef){const u=8/App.v.z;let gx=null,gy=null;for(const q of[...App.pista,...(base?[base]:[])]){if(Math.abs(q[0]-p[0])<u&&(!gx||Math.abs(q[0]-p[0])<Math.abs(gx[0]-p[0])))gx=q;if(Math.abs(q[1]-p[1])<u&&(!gy||Math.abs(q[1]-p[1])<Math.abs(gy[1]-p[1])))gy=q}
-    if(gx&&!(App.orto&&base&&p[0]===base[0])){if(!(App.orto&&base)||p[1]===base[1]){p[0]=gx[0];App.guias.push(gx)}}if(gy&&gy!==gx){if(!(App.orto&&base)||p[0]===base[0]){p[1]=gy[1];App.guias.push(gy)}}}
-  if(App.rej&&!App.guias.length){const g=App.paso||1;p=p.map((v,i)=>App.orto&&base&&v===base[i]?v:Math.round(v/g)*g)}
+  if(best&&!App.pista.some(p=>G.dist(p,best.p)<1e-6)){App.pista.push(best.p);if(App.pista.length>6)App.pista.shift()}
+  const u=8/App.v.z,cruce=p=>{ // corte de la proyección con el dibujo, cerca del cursor
+    const g=App.guias[0],o=1-g.ax,a=[...p],b=[...p];a[o]-=1;b[o]+=1;const l=G.L(a,b);let r=null;for(const e of visibles()){if(!'LCA'.includes(e.t)||e.ab)continue;const c=G.bbox(e);if(c[g.ax]>g.v+t||c[g.ax+2]<g.v-t)continue;for(const q of G.inter(l,e,true,false)){const d=Math.abs(q[o]-p[o]);if(d<t&&(!r||d<r.d))r={d,q}}}if(!r)return false;p[o]=r.q[o];App.snap={p:[...p],k:'Intersección'};return true};
+  const cand=proyecciones(base,!App.ref||sinRef);
+  if(App.bloq){const g=App.bloq,o=1-g.ax,p=[...m];p[g.ax]=g.v;App.guias=[g];
+    if(best){p[o]=best.p[o];App.snap={p:best.p,k:best.k};App.guias.push({ax:o,v:p[o],q:best.p})}
+    else{let c=null;for(const q of cand)if(q.ax===o&&Math.abs(q.v-m[o])<u&&(!c||Math.abs(q.v-m[o])<Math.abs(c.v-m[o])))c=q;if(c){p[o]=c.v;App.guias.push(c)}else if(!cruce(p)&&App.rej){const s=App.paso||1;p[o]=Math.round(p[o]/s)*s}}
+    return p}
+  const p=[...m],ort=base&&App.orto;let libre=[true,true];
+  if(ort){const a=Math.abs(m[0]-base[0])>=Math.abs(m[1]-base[1])?1:0;p[a]=base[a];libre[a]=false}
+  const act=[null,null];for(const q of cand)if(libre[q.ax]&&Math.abs(q.v-p[q.ax])<u&&(!act[q.ax]||Math.abs(q.v-p[q.ax])<Math.abs(act[q.ax].v-p[q.ax])))act[q.ax]=q;
+  if(best&&!(act[0]&&act[1]&&Math.hypot(act[0].v-m[0],act[1].v-m[1])<best.d*.6)){App.snap=best;return best.p}
+  for(const a of[0,1])if(act[a]){p[a]=act[a].v;App.guias.push(act[a])}
+  if(App.guias.length===1)cruce(p);
+  if(App.rej&&!App.guias.length){const g=App.paso||1;return p.map((v,i)=>libre[i]?Math.round(v/g)*g:v)}
   return p;
 }
+/* líneas de proyección de los puntos por los que has pasado; las de abatimiento a 45° llevan el fondo de la planta al perfil */
+function proyecciones(base,nada){if(nada)return[];const o=[],ab=visibles().filter(e=>e.ab);
+  for(const q of[...App.pista,...(base?[base]:[])]){o.push({ax:0,v:q[0],q},{ax:1,v:q[1],q});
+    for(const l of ab){const s=Math.sign((l.p[1][1]-l.p[0][1])*(l.p[1][0]-l.p[0][0]))||-1,k=l.p[0][1]-s*l.p[0][0];const x=(q[1]-k)/s,y=s*q[0]+k;o.push({ax:0,v:x,q,via:[x,q[1]]},{ax:1,v:y,q,via:[q[0],y]})}}
+  return o}
+function fijaProy(){if(App.bloq){App.bloq=null}else{const g=App.guias.slice().sort((a,b)=>App.pista.indexOf(b.q)-App.pista.indexOf(a.q))[0];if(!g)return aviso('Pasa primero por un punto y aléjate hasta que salga la línea discontinua; entonces pulsa Mayús.');App.bloq=g}if(App.raton)mueve(App.raton)}
 function toca(sx,sy,tipos){const m=aM(sx,sy);let b=null;for(const e of libres()){if(tipos&&!tipos.includes(e.t))continue;const d=G.dAEnt(e,m,esc())*App.v.z*(e.t==='H'?1.6:1);if(d<11&&(!b||d<b.d-.01))b={e,d}}return b&&b.e}
 function enVentana(a,b){const p=aM(...a),q=aM(...b),x0=Math.min(p[0],q[0]),x1=Math.max(p[0],q[0]),y0=Math.min(p[1],q[1]),y1=Math.max(p[1],q[1]),cruce=b[0]<a[0],R=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map((v,i,r)=>G.L(v,r[(i+1)%4]));
   return libres().filter(e=>{const ps=e.t==='D'?G.caja(G.prims(e,esc()).flatMap(q=>q.pts||(q.p?[q.p]:[]))):G.bbox(e),d=ps[0]>=x0&&ps[2]<=x1&&ps[1]>=y0&&ps[3]<=y1;if(d||!cruce)return d;return G.prims(e,esc()).some(q=>{const f=q.k==='l'?G.L(q.pts[0],q.pts[1]):q.k==='a'?{t:'A',c:q.c,r:q.r,a0:G.nz(q.a0),a1:G.nz(q.a1)}:null;if(!f)return q.p&&q.p[0]>x0&&q.p[0]<x1&&q.p[1]>y0&&q.p[1]<y1;const m=G.punto(f,.5);return(m[0]>x0&&m[0]<x1&&m[1]>y0&&m[1]<y1)||R.some(r=>G.inter(r,f).length)})})}
@@ -130,7 +146,7 @@ cv.addEventListener('pointermove',e=>{
 const suelta=e=>{
   dedos.delete(e.pointerId);if(pel){if(!dedos.size)pel=null;return}const a=arr;arr=null;if(!a)return;const s=pos(e);
   if(a.t==='punto')return Cmd.clic(s);
-  if(a.t==='pinza'){if(a.mv)guardarHist();return}
+  if(a.t==='pinza'){App.bloq=null;if(a.mv)guardarHist();return}
   if(a.t==='vent'){const v=App.vent;App.vent=null;const r=Cmd.r;if(r&&r.region){Cmd.regiones(v?v:[s,s],!!v)}else if(v){const l=enVentana(...v);if(!a.sh&&!r)App.sel.clear();for(const x of l)a.sh&&App.sel.has(x.id)?App.sel.delete(x.id):App.sel.add(x.id);selCambia()}else if(a.en)Cmd.alterna(a.en,a.sh);else if(!r){App.sel.clear();selCambia()}pinta()}
 };
 cv.addEventListener('pointerup',suelta);cv.addEventListener('pointercancel',e=>{dedos.delete(e.pointerId);arr=null;pel=null;App.vent=null});
