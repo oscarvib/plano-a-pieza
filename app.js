@@ -136,7 +136,7 @@ const suelta=e=>{
 cv.addEventListener('pointerup',suelta);cv.addEventListener('pointercancel',e=>{dedos.delete(e.pointerId);arr=null;pel=null;App.vent=null});
 cv.addEventListener('pointerleave',()=>{if(!arr){App.raton=null;pinta()}});
 cv.addEventListener('contextmenu',e=>{e.preventDefault();Cmd.intro('')});
-cv.addEventListener('dblclick',e=>{if(e.button===1)encuadra()});
+cv.addEventListener('dblclick',e=>{if(e.button||Cmd.g)return;const c=toca(...pos(e),'D');if(c){App.sel.clear();App.sel.add(c.id);selCambia();editaCota(c)}});
 function zoom(s,k){const m=aM(...s);App.v.z=Math.min(5000,Math.max(.005,App.v.z*k));const n=aM(...s);App.v.x+=m[0]-n[0];App.v.y+=m[1]-n[1];pinta()}
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(pos(e),Math.exp(-Math.max(-120,Math.min(120,e.deltaY*(e.deltaMode?33:1)))*.0022))},{passive:false});
 function selCambia(){panProp();pinta()}
@@ -170,10 +170,16 @@ function panProp(){const es=App.doc.ents.filter(e=>App.sel.has(e.id)),d=$('pProp
       if(e.t==='L')k.push(campo('Largo de rosca',q?q.len:r.len||0,v=>r.len=Math.max(.1,v)));
       k.push(h('label',{},'A izquierdas',h('input',{type:'checkbox',checked:!!r.izq,onchange:x=>{r.izq=x.target.checked;guardarHist()}})),h('button',{className:'bt',onclick:()=>{delete e.ros;guardarHist()}},'Quitar la rosca'))}
     if(e.t==='T'){k.push(campo('Texto',e.s,v=>e.s=v),campo('Altura',e.h,v=>e.h=Math.max(.1,v)),campo('Giro (°)',(e.rot||0)*180/Math.PI,v=>e.rot=v*Math.PI/180))}
-    if(e.t==='D'){k.push(h('p',{className:'nota'},'Medida: '+G.textoCota({...e,s:''})),campo('Texto',e.s||'',v=>e.s=v,{placeholder:'4x <>  H7…',title:'<> se sustituye por la medida'}),campo('Altura (papel)',e.h||3.5,v=>e.h=Math.max(.5,v)))}
+    if(e.t==='D'){const mv=Medidas.valor(e);if(mv===null)k.push(h('p',{className:'nota'},'Medida: '+G.textoCota({...e,s:''})));else{const c=campo('Medida',mv,()=>{}),i=c.lastChild,n=i.cloneNode();n.value=i.value;n.addEventListener('change',()=>cambiaCota(e.id,n.value));n.addEventListener('keydown',x=>{x.stopPropagation();if(x.key==='Enter')n.blur()});c.replaceChild(n,i);k.push(c)}
+      k.push(campo('Texto',e.s||'',v=>e.s=v,{placeholder:'4x <>  H7…',title:'<> se sustituye por la medida'}),campo('Altura (papel)',e.h||3.5,v=>e.h=Math.max(.5,v)))}
     if(e.t==='H'){k.push(campo('Separación',e.g||3,v=>e.g=Math.max(.2,v)),campo('Ángulo (°)',e.an??45,v=>e.an=v));derivadas();const hs=new Map((dv.c&&dv.c.de.get(e.id)||[]).map(x=>[x.id,x]));
       if(hs.size){k.push(h('p',{className:'nota'},'Huecos por los que pasa el corte'));for(const x of hs.values()){const c=App.doc.ents.find(y=>y.id===x.id);k.push(h('label',{style:'grid-template-columns:minmax(0,1fr) 22px'},x.nom+(c&&c.c?` (${G.num(c.c[0])} ; ${G.num(c.c[1])})`:''),h('input',{type:'checkbox',checked:dv.c.si.get(e.id).has(x.id),onchange:z=>{const si=dv.c.si.get(e.id);e.sin=[...hs.keys()].filter(i=>i===x.id?!z.target.checked:!si.has(i));guardarHist()}})))}}}}
   k.push(h('button',{className:'bt',onclick:borraSel},'Borrar'));d.replaceChildren(...k)}
+/* cambia el valor de una cota y mueve la geometría */
+function cambiaCota(id,t){const v=valor(String(t).replace(/^[ØøRr]\s*/,''));if(v===null)return aviso('Escribe un número.');let r;try{r=Medidas.cambia(App.doc,id,v)}catch(e){console.error(e);r={error:'No he podido recolocar el dibujo con esa medida.'}}
+  if(r.error)return aviso(r.error,8000);App.doc=r.doc;App.reg=null;guardarHist();if(r.otras.length)aviso('También han cambiado: '+r.otras.slice(0,6).join(' · ')+(r.otras.length>6?'…':''),9000)}
+function editaCota(e){const v=Medidas.valor(e);if(v===null)return aviso('Las cotas de ángulo todavía no mueven el dibujo.');document.getElementById('edCota')?.remove();const q=G.prims(e,esc()).find(x=>x.k==='t');if(!q)return;const s=aP(q.p);let ya=false;
+  const c=h('input',{id:'edCota',value:String(+v.toFixed(4)).replace('.',','),inputMode:'decimal',style:`position:absolute;z-index:5;width:104px;min-height:36px;padding:4px 8px;font-size:16px;text-align:center;border:2px solid var(--az);border-radius:4px;background:var(--bg);color:var(--ink);left:${Math.max(4,Math.min(W-108,s[0]-52))}px;top:${Math.max(4,Math.min(H-40,s[1]-26))}px`,onkeydown:x=>{x.stopPropagation();if(x.key==='Enter'){ya=true;const t=c.value;c.remove();cambiaCota(e.id,t)}else if(x.key==='Escape'){ya=true;c.remove()}},onblur:()=>{if(!ya)c.remove()}});c.setAttribute('aria-label','Medida nueva');$('w2').append(c);c.focus();c.select()}
 function borraSel(){if(!App.sel.size)return;App.doc.ents=App.doc.ents.filter(e=>!App.sel.has(e.id));App.sel.clear();guardarHist()}
 function panHoja(){const s=App.doc.hoja,c=s.caj;$('pHoja').replaceChildren(h('label',{},'Ver hoja',h('input',{type:'checkbox',checked:s.ver,onchange:e=>{s.ver=e.target.checked;guardarHist()}})),elige('Formato',s.fmt,Object.keys(FMT).map(k=>[k,k==='A4'?'A4 vertical':k==='A4H'?'A4 horizontal':k]),v=>s.fmt=v),
   elige('Escala',s.esc,[...new Set([10,5,2,1,.5,.2,.1,.05,.02,.01,s.esc])].map(v=>[v,v>=1?v+':1':'1:'+G.num(1/v)]),v=>{const k0=1/s.esc,k1=1/+v,[w,al]=FMT[s.fmt];s.x+=w*(k0-k1)/2;s.y+=al*(k0-k1)/2;s.esc=+v}),

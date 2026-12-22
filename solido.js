@@ -54,6 +54,8 @@ function vistas(doc,reg){
       const id=k[1]+':'+[...c.bb].map(x=>x.toFixed(1)).join(','),red=c.outer.length>40&&Math.abs((c.bb[2]-c.bb[0])-(c.bb[3]-c.bb[1]))<TOL;
       const que=red?`Ø${G.num(c.bb[2]-c.bb[0])}`:`${G.num(c.bb[2]-c.bb[0])}×${G.num(c.bb[3]-c.bb[1])}`;
       let oc=busca(true),vi=busca(false),hay=false;
+      // si otra vista lo enseña como resalte visible, las ocultas que coinciden en esta son de otro agujero
+      if(oc.length&&vi.length&&!info[oc[0].o].hat.length&&nom.some(o=>{if(o===k)return false;const g=M[o],i=[eje(g.U),eje(g.V)].includes(iu)?iu:iv,en=b=>cruza(tramos(o,i,iw,p[i],b),tramos(o,i,iw,q[i],b)).length;return!en(true)&&en(false)}))oc=[];
       // agujero roscado: las ocultas pueden estar al diámetro que tenía antes de roscar o al nominal
       if(red&&!oc.length&&!vi.length){const mx=(c.bb[0]+c.bb[2])/2,my=(c.bb[1]+c.bb[3])/2,e=doc.ents.find(e=>e.t==='C'&&e.ros&&e.ros.k==='int'&&d(e.c,[mx,my])<TOL);if(e)for(const r of[e.ros.r0,e.ros.d/2]){if(!r||oc.length)continue;p=aM(f,[mx-r,my-r]);q=aM(f,[mx+r,my+r]);oc=busca(true)}}
       const luz=c.sil.outer===c.outer||c.sil?[{outer:c.outer,holes:[]}]:[];

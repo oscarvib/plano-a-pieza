@@ -3,6 +3,7 @@
 Dibujo mecánico 2D que se levanta a 3D, en el navegador y sin instalar nada.
 
 - Desde alzado, planta y perfil alineados, por extrusión o por revolución
+- Cotas que mandan: al cambiar una medida se mueve el dibujo y el 3D
 - Taladros pasantes o ciegos, con punta de 120°
 - Roscas métricas ISO en agujeros y ejes, con símbolo en el plano y hélice en 3D
 - Masa, centro de gravedad e inercias
@@ -25,6 +26,7 @@ También funciona abriendo `index.html` con doble clic, aunque así no se puede 
 | `solido.js` | Interpretación de las vistas y construcción del sólido |
 | `taladro.js` | Taladros ciegos |
 | `rosca.js` | Roscas métricas: medidas, símbolo y hélice |
+| `medidas.js` | Recoloca la geometría al cambiar una cota |
 | `app.js`, `ordenes.js` | Lienzo, paneles y órdenes de dibujo |
 | `vista3d.js` | Visor 3D, operaciones y masas |
 | `ficheros.js` | Lectura y escritura de ficheros |
