@@ -1,0 +1,115 @@
+/* Del plano al sólido: detecta vistas, deduce operaciones y las ejecuta con Manifold */
+const S={};
+{
+const TOL=.05, d=G.dist;
+const NOM={planta:'Planta',alzado:'Alzado',perfil:'Perfil'};
+/* doc:{ents,capas}; capa.con=contorno, capa.lt==='oculta' → aristas ocultas */
+const contorno=doc=>doc.ents.filter(e=>'LCA'.includes(e.t)&&doc.capas[e.la]?.con);
+const junta=(v)=>{v.sort((a,b)=>a[0]-b[0]);const o=[];for(const i of v){const u=o[o.length-1];if(u&&i[0]<=u[1]+TOL)u[1]=Math.max(u[1],i[1]);else o.push([...i])}return o};
+const cruza=(a,b)=>{const o=[];for(const x of a)for(const y of b){const l=Math.max(x[0],y[0]),h=Math.min(x[1],y[1]);if(h-l>TOL)o.push([l,h])}return o};
+
+function detectar(doc,reg){
+  const sil=reg.siluetas.filter(s=>!s.padre).map(s=>({s,b:s.bb,w:s.bb[2]-s.bb[0],h:s.bb[3]-s.bb[1]})).sort((a,b)=>b.s.area-a.s.area).slice(0,24);
+  const ig=(a,b)=>Math.abs(a-b)<=Math.max(TOL,.002*Math.max(a,b));let m=null;
+  for(const a of sil)for(const p of[null,...sil])for(const q of[null,...sil]){
+    if((!p&&!q)||p===a||q===a||(p&&p===q))continue;let n=0,pt=0,dd=null,lado='izq',diff=0;
+    if(p){if(!ig(p.w,a.w)||Math.abs(p.b[0]-a.b[0])>TOL)continue;if(p.b[3]<=a.b[1]+TOL)dd=1;else if(p.b[1]>=a.b[3]-TOL)dd=3;else continue;n++;if(dd===(doc.diedro||1))pt=.5}
+    if(q){if(!ig(q.h,a.h)||Math.abs(q.b[1]-a.b[1])>TOL)continue;const der=q.b[0]>=a.b[2]-TOL,izq=q.b[2]<=a.b[0]+TOL;if(!der&&!izq)continue;
+      const sis=dd||doc.diedro||1;lado=(sis===1)===der?'izq':'der';n++;if(p&&!ig(q.w,p.h))continue}
+    const ar=a.s.area+(p?p.s.area:0)+(q?q.s.area:0);
+    n+=pt;if(!m||n>m.n||(n===m.n&&ar>m.ar+1e-6))m={n,ar,alzado:a.b,planta:p&&p.b,perfil:q&&q.b,diedro:dd||doc.diedro||1,lado};
+  }
+  return m;
+}
+/* marcos 3D: P=O+(x-b0)U+(y-b1)V+wW ; x=ancho, y=fondo (0=delante), z=alto */
+function marcos(v){
+  const L=v.alzado[2]-v.alzado[0],H=v.alzado[3]-v.alzado[1],D=v.planta?v.planta[3]-v.planta[1]:v.perfil[2]-v.perfil[0];
+  const m={dim:[L,D,H]};
+  if(v.planta)m.planta={b:v.planta,O:[0,0,0],U:[1,0,0],V:[0,1,0],W:[0,0,1],wm:H};
+  m.alzado={b:v.alzado,O:[0,D,0],U:[1,0,0],V:[0,0,1],W:[0,-1,0],wm:D};
+  if(v.perfil)m.perfil=v.lado==='izq'?{b:v.perfil,O:[L,D,0],U:[0,-1,0],V:[0,0,1],W:[-1,0,0],wm:L}:{b:v.perfil,O:[0,0,0],U:[0,1,0],V:[0,0,1],W:[1,0,0],wm:L};
+  return m;
+}
+const aM=(f,p)=>[0,1,2].map(i=>f.O[i]+(p[0]-f.b[0])*f.U[i]+(p[1]-f.b[1])*f.V[i]);
+const eje=v=>v.findIndex(x=>x);
+function vistas(doc,reg){
+  const v=doc.vistas&&doc.vistas.alzado?doc.vistas:detectar(doc,reg);
+  if(!v)return{error:'No encuentro dos vistas alineadas. La planta debe tener el mismo ancho que el alzado y estar justo encima o debajo; el perfil, la misma altura y a un lado.'};
+  const M=marcos(v),ops=[],avisos=[],nom=Object.keys(NOM).filter(k=>M[k]);
+  const dentro=(b,q)=>q[0]>=b[0]-TOL&&q[1]>=b[1]-TOL&&q[2]<=b[2]+TOL&&q[3]<=b[3]+TOL;
+  const info={};
+  for(const k of nom){const f=M[k];info[k]={sil:reg.siluetas.filter(s=>!s.padre&&dentro(f.b,s.bb)),caras:reg.caras.filter(c=>dentro(f.b,c.bb)),seg:[],hat:doc.ents.filter(e=>e.t==='H'&&dentro(f.b,G.bbox(e)))};
+    for(const e of doc.ents){const c=doc.capas[e.la];if(e.t!=='L'||!c||!(c.con||c.lt==='oculta')||!dentro(f.b,G.bbox(e)))continue;info[k].seg.push({a:aM(f,e.p[0]),b:aM(f,e.p[1]),oc:c.lt==='oculta',e})}
+    if(!info[k].sil.length)return{error:`En ${NOM[k].toLowerCase()} no hay ningún contorno cerrado. Revisa que las líneas se toquen en las esquinas.`}}
+  nom.forEach((k,i)=>ops.push({id:'v-'+k,nom:'Contorno de '+NOM[k].toLowerCase(),vista:k,modo:i?'comun':'union',caras:info[k].sil.map(s=>({outer:s.outer,holes:[]})),f:M[k],w0:0,w1:M[k].wm,base:true}));
+  // intervalos de profundidad de una arista situada en coord=c del eje i, a lo largo del eje j
+  const tramos=(k,i,j,c,oc)=>{const o=[];for(const s of info[k].seg)if(s.oc===oc&&Math.abs(s.a[i]-c)<TOL&&Math.abs(s.b[i]-c)<TOL&&Math.abs(s.a[j]-s.b[j])>TOL)o.push([Math.min(s.a[j],s.b[j]),Math.max(s.a[j],s.b[j])]);return junta(o)};
+  for(const k of nom){
+    const f=M[k],iu=eje(f.U),iv=eje(f.V),iw=eje(f.W),tope=new Map(),aW=t=>{const a=(t[0]-f.O[iw])*f.W[iw],b=(t[1]-f.O[iw])*f.W[iw];return[Math.min(a,b),Math.max(a,b)]};
+    for(const c of info[k].caras){
+      if(!c.padre)continue;
+      const p=aM(f,[c.bb[0],c.bb[1]]),q=aM(f,[c.bb[2],c.bb[3]]),busca=oc=>{let r=null;
+        for(const o of nom){if(o===k)continue;const g=M[o],eu=eje(g.U),ev=eje(g.V),i=[eu,ev].includes(iu)?iu:iv;const t=cruza(tramos(o,i,iw,p[i],oc),tramos(o,i,iw,q[i],oc)).map(t=>({t,o,i}));if(!t.length)continue;
+          if(!r)r=t;else{const x=cruza(r.map(z=>z.t),t.map(z=>z.t));if(x.length)r=x.map(t=>({t,o,i}))}}return r||[]};
+      const id=k[1]+':'+[...c.bb].map(x=>x.toFixed(1)).join(','),red=c.outer.length>40&&Math.abs((c.bb[2]-c.bb[0])-(c.bb[3]-c.bb[1]))<TOL;
+      const que=red?`Ø${G.num(c.bb[2]-c.bb[0])}`:`${G.num(c.bb[2]-c.bb[0])}×${G.num(c.bb[3]-c.bb[1])}`;
+      const oc=busca(true),vi=busca(false);let hay=false;const luz=c.sil.outer===c.outer||c.sil?[{outer:c.outer,holes:[]}]:[];
+      const quita=(t,s)=>{hay=true;let[a,b]=aW(t);ops.push({id:id+(s||''),nom:(red?'Taladro ':'Vaciado ')+que,vista:k,modo:'resta',caras:luz,f,w0:a,w1:b})};
+      oc.forEach((x,n)=>quita(x.t,n?'-'+n:''));
+      if(!hay&&vi.length){
+        // en una vista en corte, el hueco es la zona sin rayar
+        const x=vi[0],g=M[x.o],h=info[x.o].hat,mc=(p[x.i]+q[x.i])/2,mw=(x.t[0]+x.t[1])/2;
+        const pt=(()=>{const eu=eje(g.U),ev=eje(g.V),m=[0,0,0];m[x.i]=mc;m[iw]=mw;return[g.b[0]+(m[eu]-g.O[eu])*g.U[eu],g.b[1]+(m[ev]-g.O[ev])*g.V[ev]]})();
+        const ray=h.some(e=>e.loops.reduce((s,l)=>s^G.pip(l,pt),0));
+        if(h.length&&!ray&&red)vi.forEach((y,n)=>quita(y.t,n?'-'+n:''));
+        else{const[a,b]=aW(vi.reduce((m,y)=>[Math.min(m[0],y.t[0]),Math.max(m[1],y.t[1])],[1/0,-1/0]));tope.set(c,Math.max(tope.get(c)??-1,b));if(a>TOL)tope.set(c.padre,Math.max(tope.get(c.padre)??-1,a));hay=true}
+      }
+      if(!hay&&red&&!c.holes.length){ops.push({id,nom:'Taladro '+que+' pasante',vista:k,modo:'resta',caras:luz,f,w0:0,w1:f.wm,dudosa:true});avisos.push(`${que} en ${NOM[k].toLowerCase()}: no hay aristas que digan la profundidad, lo tomo como pasante.`)}
+    }
+    let n=0;for(const[c,h]of tope)if(h<f.wm-TOL){ops.push({id:'t'+k[1]+':'+c.bb.map(x=>x.toFixed(1)).join(','),nom:`Rebaje a ${G.num(h)}`,vista:k,modo:'resta',caras:[{outer:c.outer,holes:c.holes}],f,w0:h,w1:f.wm});n++}
+  }
+  return{v,M,ops,avisos};
+}
+
+/* ---- ejecución ---- */
+function solido(MF,ops,orig){
+  const {CrossSection,Manifold}=MF,basura=[],g=x=>(basura.push(x),x);let r=null;
+  const seccion=caras=>{let s=null;for(const c of caras){const q=g(CrossSection.ofPolygons([c.outer,...c.holes],'EvenOdd'));s=s?g(s.add(q)):q}return s};
+  const mat=f=>[...f.U,0,...f.V,0,...f.W,0,...[0,1,2].map(i=>f.O[i]-f.b[0]*f.U[i]-f.b[1]*f.V[i]),1];
+  try{
+    for(const o of ops){
+      if(o.off||!o.caras.length)continue;let m;
+      const f=o.f||{b:[0,0],O:[0,0,0],U:[1,0,0],V:[0,1,0],W:[0,0,1]};
+      if(o.eje){
+        const[p,q]=o.eje,t=G.uni(G.sub(q,p));let n=[-t[1],t[0]],lado=0;
+        for(const c of o.caras)for(const l of[c.outer]){const a=Math.abs(G.area(l)),z=l.reduce((s,v)=>s+(v[0]-p[0])*n[0]+(v[1]-p[1])*n[1],0)/l.length;lado+=a*z}
+        const k=lado<-1e-6?-1:1;n=[n[0]*k,n[1]*k];
+        const loc=o.caras.map(c=>({outer:c.outer.map(v=>[(v[0]-p[0])*n[0]+(v[1]-p[1])*n[1],(v[0]-p[0])*t[0]+(v[1]-p[1])*t[1]]),holes:c.holes.map(h=>h.map(v=>[(v[0]-p[0])*n[0]+(v[1]-p[1])*n[1],(v[0]-p[0])*t[0]+(v[1]-p[1])*t[1]]))}));
+        m=g(g(seccion(loc).revolve(96,Math.min(360,o.grados||360))).transform([n[0],n[1],0,0,0,0,k,0,t[0],t[1],0,0,p[0],p[1],0,1]));
+      }else{
+        let a=Math.min(o.w0,o.w1),b=Math.max(o.w0,o.w1);if(b-a<1e-6)continue;
+        if(o.modo==='resta'&&o.vista){if(a<TOL)a-=1;if(b>f.wm-TOL)b+=1}
+        m=g(g(seccion(o.caras).extrude(b-a)).translate([0,0,a]));
+      }
+      m=g(m.transform(mat(f)));
+      r=!r?(o.modo==='resta'?null:m):o.modo==='resta'?g(r.subtract(m)):o.modo==='comun'?g(r.intersect(m)):g(r.add(m));
+    }
+    if(!r||r.isEmpty())return null;
+    basura.splice(basura.indexOf(r),1);return r;
+  }finally{for(const b of basura)try{b.delete()}catch{}}
+}
+const malla=m=>{const x=m.getMesh(),n=x.numProp,v=new Float32Array(x.vertProperties.length/n*3);for(let i=0;i<v.length/3;i++)for(let k=0;k<3;k++)v[i*3+k]=x.vertProperties[i*n+k];return{v,t:new Uint32Array(x.triVerts)}};
+/* masa, c.d.g. e inercias en el c.d.g. ; mm, kg/m3 → kg, mm, kg·m2 */
+function masas({v,t},ro){
+  let V=0,c=[0,0,0],q=[0,0,0,0,0,0],s=0;const P=i=>[v[i*3],v[i*3+1],v[i*3+2]];
+  for(let i=0;i<t.length;i+=3){const a=P(t[i]),b=P(t[i+1]),e=P(t[i+2]);
+    const dt=a[0]*(b[1]*e[2]-b[2]*e[1])-a[1]*(b[0]*e[2]-b[2]*e[0])+a[2]*(b[0]*e[1]-b[1]*e[0]);V+=dt/6;
+    const u=[0,1,2].map(k=>b[k]-a[k]),w=[0,1,2].map(k=>e[k]-a[k]);s+=Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2;
+    for(let k=0;k<3;k++)c[k]+=dt/24*(a[k]+b[k]+e[k]);
+    [[0,0],[1,1],[2,2],[0,1],[1,2],[0,2]].forEach(([x,y],n)=>q[n]+=dt/120*((a[x]+b[x]+e[x])*(a[y]+b[y]+e[y])+a[x]*a[y]+b[x]*b[y]+e[x]*e[y]))}
+  c=c.map(x=>x/V);const m=V*1e-9*ro,Q=(n,x,y)=>(q[n]-V*c[x]*c[y])*1e-15*ro,xx=Q(0,0,0),yy=Q(1,1,1),zz=Q(2,2,2);
+  return{V,S:s,m,c,I:[yy+zz,xx+zz,xx+yy],P:[-Q(3,0,1),-Q(4,1,2),-Q(5,0,2)]};
+}
+Object.assign(S,{contorno,detectar,vistas,solido,malla,masas,NOM});
+}
+if(typeof module!=='undefined')module.exports=S;

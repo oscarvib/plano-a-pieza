@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Plano a pieza</title>
+<meta name="claude:search" content="Programa de dibujo técnico 2D para piezas mecánicas que levanta el plano a un sólido 3D. Se dibujan alzado, planta y perfil con líneas, círculos, cotas, capas y referencias a objetos, y el sólido se construye solo desde las vistas, por extrusión o por revolución. Tira azul cobalto sobre blanco, línea de comandos abajo. CAD 2D/3D, delineación, DXF, PDF, STL.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<meta name="theme-color" content="#1240e0">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d14,#e9ecf8);--zona:light-dark(#eef2ff,#141a30);--linea:light-dark(#c5cef0,#2b3560);--sua:light-dark(#4b5474,#a3acd0);--az:light-dark(#1240e0,#2b55f0);--azt:light-dark(#1240e0,#9db2ff);--cinta:light-dark(#1240e0,#0f2a94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;border-radius:4px}
+:focus-visible{outline:2px solid var(--azt);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--cinta);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:4px 10px}
+header h1{font:600 18px/1 "Space Grotesk",Inter,sans-serif;margin:0 12px 0 2px;white-space:nowrap}
+header button,header summary{min-height:36px;padding:0 10px;border-radius:4px;display:inline-flex;align-items:center;cursor:pointer;list-style:none;white-space:nowrap}
+header summary::-webkit-details-marker{display:none}
+header button:hover,header summary:hover,header details[open]>summary{background:#ffffff26}
+header :focus-visible{outline-color:#fff}
+header details{position:relative}
+.menu{position:absolute;z-index:30;top:38px;left:0;min-width:250px;background:var(--bg);color:var(--ink);border:1px solid var(--linea);border-radius:6px;padding:4px;box-shadow:0 8px 24px #0004}
+.menu button{width:100%;justify-content:flex-start}.menu button:hover{background:var(--zona)}
+#modos{display:flex;margin-left:auto;background:#0003;border-radius:5px;padding:2px}
+#modos button{min-height:32px}#modos [aria-pressed=true]{background:#fff;color:#1240e0;font-weight:600}
+</style>
+<header>
+<h1>Plano a pieza</h1>
+<details><summary>Archivo</summary><div class="menu" id="mArchivo"></div></details>
+<details><summary>Ejemplos</summary><div class="menu" id="mEjemplos"></div></details>
+<button id="bDes" title="Deshacer (Ctrl+Z)">Deshacer</button><button id="bReh" title="Rehacer (Ctrl+Y)">Rehacer</button>
+<button id="bEnc" title="Encuadrar todo (Z)">Encuadrar</button>
+<div id="modos" role="group" aria-label="Vista"><button data-v="2">Plano</button><button data-v="23">Plano y 3D</button><button data-v="3">3D</button></div>
+<button id="bPanel" title="Mostrar u ocultar el panel">Panel</button>
+</header>
+<style>
+main{display:grid;grid-template-columns:auto minmax(0,1fr) auto;min-height:0;position:relative}
+#tools{background:var(--zona);border-right:1px solid var(--linea);padding:4px;overflow-y:auto;display:grid;grid-template-columns:repeat(2,38px);gap:1px;align-content:start;scrollbar-width:thin}
+#tools button{width:38px;height:36px;display:grid;place-items:center}
+#tools button:hover{background:var(--linea)}#tools button.on{background:var(--az);color:#fff}
+#tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#tools i{grid-column:1/-1;height:1px;background:var(--linea);margin:3px 2px}
+#visores{display:grid;grid-template:minmax(0,1fr)/minmax(0,1.25fr) minmax(0,1fr);min-height:0}
+#visores.v2,#visores.v3{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.v2 #w3,.v3 #w2{display:none}
+#w2,#w3{position:relative;overflow:hidden;min-height:0}#w3{border-left:1px solid var(--linea);background:var(--zona)}
+#w2 canvas,#w3 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}#c2{cursor:crosshair}
+#b3{position:absolute;left:8px;top:8px;display:flex;flex-wrap:wrap;gap:4px;right:8px}
+#b3 button,#b3 select{min-height:32px;padding:0 9px;background:var(--bg);border:1px solid var(--linea);border-radius:4px}
+#b3 input{width:110px;accent-color:var(--az)}
+#i3{position:absolute;left:10px;right:10px;bottom:8px;font-size:13px;color:var(--ink);pointer-events:none;font-variant-numeric:tabular-nums}
+#m3{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--sua);pointer-events:none}
+#panel{width:304px;border-left:1px solid var(--linea);overflow-y:auto;background:var(--bg);scrollbar-width:thin}
+#panel[hidden]{display:none}
+@media(max-width:1000px){#panel{position:absolute;right:0;top:0;bottom:0;z-index:20;box-shadow:-8px 0 24px #0003;max-width:calc(100vw - 50px)}}
+@media(max-width:820px){#visores{grid-template:minmax(0,1.2fr) minmax(0,1fr)/minmax(0,1fr)}#w3{border-left:0;border-top:1px solid var(--linea)}#tools{grid-template-columns:38px}#modos{margin-left:0}}
+#panel h2{font:600 15px/1.2 "Space Grotesk",Inter,sans-serif;margin:0;padding:12px 12px 6px}
+#panel section{border-bottom:1px solid var(--linea);padding-bottom:10px}
+.cu{padding:0 12px;display:grid;gap:6px}
+.cu label{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:8px;color:var(--sua)}
+#panel input:not([type=checkbox]):not([type=color]),#panel select{width:100%;min-height:32px;padding:3px 7px;border:1px solid var(--linea);border-radius:4px;background:var(--bg);color:var(--ink)}
+.bt{min-height:36px;padding:6px 12px;background:var(--zona);border:1px solid var(--linea);font-weight:500}.bt:hover{border-color:var(--azt)}
+.bt.pr{background:var(--az);color:#fff;border-color:var(--az)}
+.fila{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.capa{display:grid;grid-template-columns:26px minmax(0,1fr) 30px 30px;gap:4px;align-items:center;padding:1px 6px;border-radius:4px}
+.capa.on{background:var(--zona);font-weight:600}
+.capa button{min-height:32px;text-align:left}.capa .ic{text-align:center;color:var(--sua);font-size:13px}
+.capa svg{width:26px;height:10px}
+.op{border:1px solid var(--linea);border-radius:5px;padding:6px 8px;display:grid;gap:5px}
+.op.off{opacity:.55}.op .cab{display:flex;gap:6px;align-items:center}.op .cab span{flex:1;overflow-wrap:anywhere}
+.op .val{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:5px}.op small,.nota{color:var(--sua);font-size:13px}
+.op .val label{display:block}
+.nota{margin:0}.err{color:light-dark(#b3001b,#ff8d9b)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--az)}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-variant-numeric:tabular-nums}dt{color:var(--sua)}dd{margin:0;text-align:right}
+</style>
+<main>
+<nav id="tools" aria-label="Herramientas"></nav>
+<div id="visores" class="v23">
+<div id="w2"><canvas id="c2" aria-label="Plano 2D"></canvas></div>
+<div id="w3"><canvas id="c3" aria-label="Pieza en 3D"></canvas><div id="m3">Preparando el 3D…</div>
+<div id="b3"><button data-c="iso">Isométrica</button><button data-c="fr">Frente</button><button data-c="pl">Planta</button><button data-c="pe">Perfil</button><select id="corte" aria-label="Corte"><option value="">Sin corte</option><option value="0">Corte en X</option><option value="1">Corte en Y</option><option value="2">Corte en Z</option></select><input id="corteV" type="range" min="1" max="99" value="50" hidden aria-label="Posición del corte"></div><div id="i3"></div></div>
+</div>
+<aside id="panel">
+<section><h2>Levantar a 3D</h2><div class="cu" id="p3"></div></section>
+<section id="sProp"><h2>Selección</h2><div class="cu" id="pProp"></div></section>
+<section><h2>Capas</h2><div id="pCapas" style="padding:0 6px"></div></section>
+<section><h2>Hoja y cajetín</h2><div class="cu" id="pHoja"></div></section>
+<section><h2>Masa e inercia</h2><div class="cu" id="pMasa"></div></section>
+</aside>
+</main>
+<style>
+footer{border-top:1px solid var(--linea);background:var(--zona);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:5px 10px;align-items:center}
+#linea{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+#msg{font-weight:500}#ops button{min-height:30px;padding:0 9px;border:1px solid var(--linea);background:var(--bg);margin-right:4px}
+#cmd{flex:1 1 130px;min-height:34px;padding:3px 9px;border:1px solid var(--linea);border-radius:4px;background:var(--bg);font-size:16px}
+#est{display:flex;flex-wrap:wrap;gap:2px;align-items:center}#est button{min-height:30px;padding:0 8px;color:var(--sua)}#est button[aria-pressed=true]{color:var(--azt);font-weight:600;background:var(--bg)}
+#xy{font-variant-numeric:tabular-nums;min-width:128px;text-align:right;color:var(--sua)}
+@media(max-width:820px){footer{grid-template-columns:minmax(0,1fr)}}
+#aviso{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;max-width:min(560px,92vw);z-index:50}
+#aviso[hidden]{display:none}
+dialog{border:1px solid var(--linea);border-radius:8px;background:var(--bg);color:var(--ink);max-width:min(640px,94vw);padding:18px}dialog::backdrop{background:#0006}
+dialog h2{font:600 20px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 10px}dialog table{border-collapse:collapse;width:100%;font-size:14px}dialog td{padding:3px 8px 3px 0;border-bottom:1px solid var(--linea);vertical-align:top}dialog td:first-child{font-weight:600;white-space:nowrap}
+</style>
+<footer>
+<div id="linea"><span id="msg" aria-live="polite"></span><span id="ops"></span><input id="cmd" autocomplete="off" spellcheck="false" aria-label="Línea de comandos" placeholder="Orden, distancia o x,y"></div>
+<div id="est"></div>
+</footer>
+<div id="aviso" role="status" hidden></div>
+<dialog id="ayuda"><h2>Teclas y órdenes</h2><div style="max-height:62vh;overflow:auto"><table id="tAyuda"></table></div><p><button class="bt pr" id="bCerrar">Cerrar</button></p></dialog>
+<input type="file" id="fich" accept=".json,.dxf,.txt" hidden>
+<script src="three.min.js"></script>
+<script src="manifold.js"></script>
+<script src="geo.js"></script>
+<script src="solido.js"></script>
+<script src="ejemplos.js"></script>
+<script src="app.js"></script>
+<script src="ordenes.js"></script>
+<script src="vista3d.js"></script>
+<script src="ficheros.js"></script>
+<script src="inicio.js"></script>
+<script>if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js')</script>
+</body></html>
