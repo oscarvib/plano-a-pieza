@@ -114,6 +114,6 @@ function masas({v,t},ro){
   c=c.map(x=>x/V);const m=V*1e-9*ro,Q=(n,x,y)=>(q[n]-V*c[x]*c[y])*1e-15*ro,xx=Q(0,0,0),yy=Q(1,1,1),zz=Q(2,2,2);
   return{V,S:s,m,c,I:[yy+zz,xx+zz,xx+yy],P:[-Q(3,0,1),-Q(4,1,2),-Q(5,0,2)]};
 }
-Object.assign(S,{alturas,MARCO,contorno,detectar,vistas,solido,malla,masas,NOM});
+Object.assign(S,{marcos,alturas,MARCO,contorno,detectar,vistas,solido,malla,masas,NOM});
 }
 if(typeof module!=='undefined')module.exports=S;

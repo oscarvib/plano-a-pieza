@@ -20,7 +20,8 @@ function cargar(d,limpio){const b=docNuevo();d={...b,...d,hoja:{...b.hoja,...(d.
 const mete=(...es)=>{for(const e of es){e.id=nuevoId();if(!e.la)e.la=App.capa;if(e.t==='D')e.h??=App.doc.cotaH;App.doc.ents.push(e)}};
 const cambia=(e,n)=>{const i=App.doc.ents.findIndex(x=>x.id===e.id);if(i>=0)App.doc.ents.splice(i,1,...[].concat(n).map((x,k)=>({...x,id:k?nuevoId():e.id})))};
 const visibles=()=>App.doc.ents.filter(e=>!App.doc.capas[e.la].off);
-const derivadas=()=>visibles().flatMap(e=>e.ros?Rosca.simbolo(e,App.doc):[]);
+let dv={};
+const derivadas=()=>{const l=App.res3&&App.res3.lista;if(dv.rev!==App.rev||dv.l!==l){let v=[];try{v=Rosca.enVistas(App.doc,regs(),l)}catch(e){console.error(e)}dv={rev:App.rev,l,v}}return[...visibles().flatMap(e=>e.ros?Rosca.simbolo(e,App.doc):[]),...dv.v.filter(e=>!App.doc.capas[e.la].off)]};
 const libres=()=>visibles().filter(e=>!App.doc.capas[e.la].blq);
 const regs=()=>App.reg||(App.reg=G.regiones(S.contorno(App.doc)));
 /* las cotas siguen a la geometría que acotan */
@@ -160,8 +161,8 @@ function panProp(){const es=App.doc.ents.filter(e=>App.sel.has(e.id)),d=$('pProp
     if(e.c){k.push(campo('Diámetro',e.r*2,pone(e,v=>e.r=Math.max(1e-3,v/2))),campo('Radio',e.r,pone(e,v=>e.r=Math.max(1e-3,v))));['X','Y'].forEach((n,j)=>k.push(campo('Centro '+n,e.c[j],pone(e,v=>e.c[j]=v))))}
     if(e.t==='A'){k.push(campo('Ángulo inicial',e.a0*180/Math.PI,v=>e.a0=G.nz(v*Math.PI/180)),campo('Ángulo final',e.a1*180/Math.PI,v=>e.a1=G.nz(v*Math.PI/180)))}
     if(e.ros){const r=e.ros,q=Rosca.datos(e,App.doc);k.push(h('p',{className:'nota'},q?'Rosca '+Rosca.nombre(q.d,q.p,q.izq)+(r.k==='int'?` · broca Ø${G.num(e.r*2)}`:''):'Rosca sin línea de eje'));
-      if(r.k==='int')k.push(campo('Métrica M',r.d,pone(e,v=>{if(v>=1&&v<=300){r.d=v;r.p=Rosca.paso(v);e.r=Rosca.broca(v,r.p)/2}})));
-      k.push(campo('Paso',r.p,pone(e,v=>{const d=q?q.d:r.d;if(!Rosca.valida(d,v))return aviso('Ese paso no vale para ese diámetro.');r.p=v;if(r.k==='int')e.r=Rosca.broca(d,v)/2})));
+      if(r.k==='int')k.push(campo('Métrica M',r.d,pone(e,v=>{if(v>=1&&v<=300){const r0=e.r;r.d=v;r.p=Rosca.paso(v);e.r=Rosca.broca(v,r.p)/2;Rosca.ajusta(App.doc,regs(),[{e,r0}])}})));
+      k.push(campo('Paso',r.p,pone(e,v=>{const d=q?q.d:r.d;if(!Rosca.valida(d,v))return aviso('Ese paso no vale para ese diámetro.');r.p=v;if(r.k==='int'){const r0=e.r;e.r=Rosca.broca(d,v)/2;Rosca.ajusta(App.doc,regs(),[{e,r0}])}})));
       if(e.t==='L')k.push(campo('Largo de rosca',q?q.len:r.len||0,v=>r.len=Math.max(.1,v)));
       k.push(h('label',{},'A izquierdas',h('input',{type:'checkbox',checked:!!r.izq,onchange:x=>{r.izq=x.target.checked;guardarHist()}})),h('button',{className:'bt',onclick:()=>{delete e.ros;guardarHist()}},'Quitar la rosca'))}
     if(e.t==='T'){k.push(campo('Texto',e.s,v=>e.s=v),campo('Altura',e.h,v=>e.h=Math.max(.1,v)),campo('Giro (°)',(e.rot||0)*180/Math.PI,v=>e.rot=v*Math.PI/180))}

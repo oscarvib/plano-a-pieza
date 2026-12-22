@@ -49,11 +49,11 @@ const ORD={
  rosca:{n:'Rosca métrica',a:'ros',i:'M8 3H16V21H8ZM8 7L16 5M8 11L16 9M8 15L16 13M8 19L16 17',*f(){
    const t=(yield{q:'¿Qué quieres roscar?',ops:{A:'Agujero',E:'Eje o tornillo'},def:'A'}).o;
    if(t!=='E'){const d=(yield{q:'Métrica M',num:true,def:mem.M}).n;if(!(d>=1&&d<=300))return aviso('Escribe una métrica entre 1 y 300.');const p=(yield{q:`Paso (${G.num(Rosca.paso(d))} es el normal)`,num:true,def:Rosca.paso(d)}).n;if(!Rosca.valida(d,p))return aviso('Ese paso no vale para ese diámetro.');mem.M=d;
-     const r=Rosca.broca(d,p)/2,ros={k:'int',d,p};let n=0,ul=null;
+     const r=Rosca.broca(d,p)/2,ros={k:'int',d,p};let n=0,ul=null;const camb=[];
      for(;;){const v=yield{q:`Centro del agujero (broca Ø${G.num(r*2)})`,pt:true,centro:true,fin:'Terminar',prev:q=>[G.C(q,r),G.A(q,d/2,G.TAU*.265,G.TAU*.01)]};if(!v.p)break;
        const ya=App.doc.ents.filter(e=>e.t==='C'&&App.doc.capas[e.la].con&&G.dist(e.c,v.p)<1e-3).sort((a,b)=>a.r-b.r)[0];
-       if(ya){const a=G.clone(ya);ya.r=r;ya.ros={...ros,r0:(a.ros&&a.ros.r0)||a.r};asocia([[a,ya]],new Set())}else{const c={...G.C(v.p,r,App.doc.capas[App.capa].con?App.capa:'cont'),ros:{...ros}};mete(c);for(const u of[[d/2+3*esc(),0],[0,d/2+3*esc()]])mete(G.L(G.sub(v.p,u),G.add(v.p,u),ejeCap()))}ul=v.p;n++;App.reg=null}
-     if(!ul)return;const s=(n>1?n+'x ':'')+Rosca.nombre(d,p),c=q=>({t:'D',k:'dia',p:[ul,G.pol(ul,d/2,G.ang(ul,q)),q],s,la:cotaCap()});const v=yield{q:`Posición del rótulo ${s}`,pt:true,fin:'Sin rótulo',prev:q=>[c(q)]};if(v.p)mete(c(v.p));return}
+       if(ya){const a=G.clone(ya);camb.push({e:ya,r0:a.r});ya.r=r;ya.ros={...ros,r0:(a.ros&&a.ros.r0)||a.r};asocia([[a,ya]],new Set())}else{const c={...G.C(v.p,r,App.doc.capas[App.capa].con?App.capa:'cont'),ros:{...ros}};mete(c);for(const u of[[d/2+3*esc(),0],[0,d/2+3*esc()]])mete(G.L(G.sub(v.p,u),G.add(v.p,u),ejeCap()))}ul=v.p;n++;App.reg=null}
+     if(!ul)return;App.reg=null;Rosca.ajusta(App.doc,regs(),camb);App.reg=null;const s=(n>1?n+'x ':'')+Rosca.nombre(d,p),c=q=>({t:'D',k:'dia',p:[ul,G.pol(ul,d/2,G.ang(ul,q)),q],s,la:cotaCap()});const v=yield{q:`Posición del rótulo ${s}`,pt:true,fin:'Sin rótulo',prev:q=>[c(q)]};if(v.p)mete(c(v.p));return}
    const v=yield{q:'Designa la arista del cilindro, o su círculo visto de frente',ent:'LC'};if(!v.e)return;const e=v.e;let d,x=null;
    if(e.t==='C')d=e.r*2;else{x=Rosca.eje(e,App.doc);if(!x)return aviso('No encuentro una línea de eje paralela a esa arista. Dibújala en la capa Ejes y repite.',8000);d=x.d*2}
    const p=(yield{q:`M${G.num(d)}. Paso`,num:true,def:Rosca.paso(d)}).n;if(!Rosca.valida(d,p))return aviso('Ese paso no vale para ese diámetro.');const ros={k:'ext',p};

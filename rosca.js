@@ -38,6 +38,27 @@ Rosca.ops=(doc,ops,M)=>{const sal=[],avisos=[];
     for(const t of un)pon(t.f,t.z[0],t.z[1],n++);
     if(!un.length)avisos.push(`${nom}: ese círculo todavía no forma parte de ningún sólido.`)}
   return{ops:sal,avisos}};
+/* símbolo de las roscas vistas de frente en las demás vistas: trazos finos si van ocultas, línea fina en corte o al exterior */
+const entorno=(doc,reg)=>{const v=S.detectar(doc,reg);return v&&S.marcos(v)};
+const ix=v=>v.findIndex(x=>x),en=(b,c,t=.05)=>c[0]>=b[0]-t&&c[1]>=b[1]-t&&c[2]<=b[2]+t&&c[3]<=b[3]+t;
+const lados=(M,e)=>{const k=['planta','alzado','perfil'].find(k=>M[k]&&en(M[k].b,G.bbox(e)));if(!k)return null;const f=M[k],c=[0,1,2].map(i=>f.O[i]+(e.c[0]-f.b[0])*f.U[i]+(e.c[1]-f.b[1])*f.V[i]),iw=ix(f.W);
+  return{k,f,c,iw,otras:['planta','alzado','perfil'].filter(o=>o!==k&&M[o]).map(o=>{const g=M[o],eu=ix(g.U),ev=ix(g.V),i=eu===iw?ev:eu;return{g,i,pt:(a,w)=>{const m=[...c];m[i]=a;m[iw]=w;return[g.b[0]+(m[eu]-g.O[eu])*g.U[eu],g.b[1]+(m[ev]-g.O[ev])*g.V[ev]]}}})}};
+const paralela=(e,a,b)=>{const u=G.uni(G.sub(b,a));return e.t==='L'&&e.p.every(p=>Math.abs((p[0]-a[0])*u[1]-(p[1]-a[1])*u[0])<.05)&&G.dist(...e.p)>.05};
+Rosca.enVistas=(doc,reg,lista)=>{const o=[];if(!doc.ents.some(e=>e.ros&&e.t==='C'))return o;const M=entorno(doc,reg);if(!M||!doc.capas.rosca||doc.capas.rosca.off)return o;
+  for(const e of doc.ents){if(!e.ros||e.t!=='C')continue;const q=Rosca.datos(e,doc),L=lados(M,e);if(!L)continue;
+    for(const r of lista||[]){if(!r.rosca||r.off||!(r.id==='r-'+e.id||r.id.startsWith('r-'+e.id+'-'))||(!r.f&&L.k!=='planta'))continue;
+      const z=[r.w0,r.w1].map(w=>L.f.O[L.iw]+w*L.f.W[L.iw]);
+      for(const v of L.otras){const corte=doc.ents.some(h=>h.t==='H'&&en(v.g.b,G.bbox(h))),la=q.k==='ext'||corte?'rosca':'oculta',R=(q.k==='ext'?Rosca.fondo(q.d,q.p):q.d)/2,c=L.c[v.i];
+        for(const s of[-1,1]){o.push(G.L(v.pt(c+s*R,z[0]),v.pt(c+s*R,z[1]),la));
+          if(q.k==='int'){const a=v.pt(c+s*e.r,z[0]),b=v.pt(c+s*e.r,z[1]);if(!doc.ents.some(x=>doc.capas[x.la]&&(doc.capas[x.la].con||doc.capas[x.la].lt==='oculta')&&paralela(x,a,b)))o.push({...G.L(a,b,corte?'cont':'oculta')})}}
+        const ov=(doc.ovr||{})[r.id]||{};['w0','w1'].forEach((n,j)=>{if(n in ov)o.push({...G.L(v.pt(c-q.d/2,z[j]),v.pt(c+q.d/2,z[j]),la),gr:corte||q.k==='ext'?.5:undefined})})}}}
+  return o};
+/* al roscar un taladro ya dibujado, lleva sus aristas de las otras vistas a la broca nueva */
+Rosca.ajusta=(doc,reg,es)=>{const M=entorno(doc,reg);if(!M)return;const mov=new Map();
+  for(const{e,r0}of es){if(Math.abs(e.r-r0)<1e-6)continue;const L=lados(M,e);if(!L)continue;
+    for(const v of L.otras){const c=L.c[v.i];if(doc.ents.some(x=>{if(x.t!=='C'||x===e||!doc.capas[x.la].con||Math.abs(x.r-r0)>.05||!en(L.f.b,G.bbox(x)))return false;const y=lados(M,x);return y&&Math.abs(y.c[v.i]-c)<.05}))continue; // otro taladro sin roscar comparte esas líneas
+      for(const s of[-1,1]){const a=v.pt(c+s*r0,0),b=v.pt(c+s*r0,1),d=G.sub(v.pt(c+s*e.r,0),a);for(const x of doc.ents)if(doc.capas[x.la].lt==='oculta'&&!mov.has(x)&&en(v.g.b,G.bbox(x))&&paralela(x,a,b))mov.set(x,d)}}}
+  for(const[x,d]of mov)x.p=x.p.map(p=>G.add(p,d))};
 /* aplica las hélices sobre el sólido; devuelve uno nuevo */
 Rosca.talla=(MF,s,ops)=>{const{CrossSection,Manifold}=MF,ba=[],g=x=>(ba.push(x),x);let r=s;const vueltas=ops.reduce((a,o)=>a+Math.abs(o.w1-o.w0)/o.rosca.p,0),N=vueltas>160?24:vueltas>70?32:48;
   try{for(const o of ops){const q=o.rosca,w0=Math.min(o.w0,o.w1),len=Math.abs(o.w1-o.w0);if(o.off||len<1e-3)continue;
