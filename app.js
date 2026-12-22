@@ -21,7 +21,9 @@ const mete=(...es)=>{for(const e of es){e.id=nuevoId();if(!e.la)e.la=App.capa;if
 const cambia=(e,n)=>{const i=App.doc.ents.findIndex(x=>x.id===e.id);if(i>=0)App.doc.ents.splice(i,1,...[].concat(n).map((x,k)=>({...x,id:k?nuevoId():e.id})))};
 const visibles=()=>App.doc.ents.filter(e=>!App.doc.capas[e.la].off);
 let dv={};
-const derivadas=()=>{const l=App.res3&&App.res3.lista;if(dv.rev!==App.rev||dv.l!==l){let v=[];try{v=Rosca.enVistas(App.doc,regs(),l)}catch(e){console.error(e)}dv={rev:App.rev,l,v}}return[...visibles().flatMap(e=>e.ros?Rosca.simbolo(e,App.doc):[]),...dv.v.filter(e=>!App.doc.capas[e.la].off)]};
+const derivadas=()=>{const l=App.res3&&App.res3.lista;if(dv.rev!==App.rev||dv.l!==l){let v=[],c=null;try{c=Rosca.cortes(App.doc,regs(),l);v=Rosca.enVistas(App.doc,regs(),l,c);v=v.concat(c.lineas.filter(a=>!v.some(b=>b.aris&&G.dist(a.p[0],b.p[0])<.01&&G.dist(a.p[1],b.p[1])<.01)))}catch(e){console.error(e)}dv={rev:App.rev,l,v,c}}return[...visibles().flatMap(e=>e.ros?Rosca.simbolo(e,App.doc):[]),...dv.v.filter(e=>!App.doc.capas[e.la].off)]};
+/* lo que se pinta y exporta: rayados con sus huecos y aristas cortadas en línea llena */
+const pintables=(l=visibles())=>{const d=derivadas(),c=dv.c;return[...(c?l.map(e=>e.t==='H'&&c.quita.has(e.id)?{...e,quita:c.quita.get(e.id)}:c.llenas.has(e.id)?{...e,la:'cont'}:e):l),...d]};
 const libres=()=>visibles().filter(e=>!App.doc.capas[e.la].blq);
 const regs=()=>App.reg||(App.reg=G.regiones(S.contorno(App.doc)));
 /* las cotas siguen a la geometría que acotan */
@@ -60,7 +62,7 @@ function pintaYa(){
   if(App.doc.hoja.ver){const q=hojaPrims(),s=App.doc.hoja;cx.setLineDash([]);cx.strokeStyle=tema.linea;cx.lineWidth=1;const p=aP([s.x,s.y+q.al*q.k]);cx.strokeRect(p[0],p[1],q.w*q.k*z,q.al*q.k*z);cx.strokeStyle=cx.fillStyle=tema.sua;for(const r of q.prims){cx.lineWidth=Math.max(1,r.g*q.k*z);trazaPrims(cx,[r],z,aP)}}
   if(App.resal.length){cx.fillStyle=tema.az;cx.globalAlpha=.25;for(const f of App.resal){cx.beginPath();for(const l of[f.outer,...f.holes]){l.forEach((p,i)=>{const s=aP(p);i?cx.lineTo(...s):cx.moveTo(...s)});cx.closePath()}cx.fill('evenodd')}cx.globalAlpha=1}
   const b0=aM(0,H),b1=aM(W,0);
-  for(const e of[...visibles(),...derivadas()]){const b=G.bbox(e);if(e.t!=='D'&&(b[2]<b0[0]||b[0]>b1[0]||b[3]<b0[1]||b[1]>b1[1]))continue;const ca=App.doc.capas[e.la];estilo(cx,e.gr?{...ca,g:e.gr,con:true}:ca,z);if(ca.blq)cx.globalAlpha=.5;const ps=G.prims(e,esc());
+  for(const e of pintables()){const b=G.bbox(e);if(e.t!=='D'&&(b[2]<b0[0]||b[0]>b1[0]||b[3]<b0[1]||b[1]>b1[1]))continue;const ca=App.doc.capas[e.la];estilo(cx,e.gr?{...ca,g:e.gr,con:true}:ca,z);if(ca.blq)cx.globalAlpha=.5;const ps=G.prims(e,esc());
     if(App.sel.has(e.id)){cx.save();cx.setLineDash([]);cx.strokeStyle=cx.fillStyle=tema.az;cx.globalAlpha=.35;cx.lineWidth+=5;trazaPrims(cx,ps.filter(q=>q.k!=='t'),z,aP);cx.restore()}
     trazaPrims(cx,ps,z,aP);cx.globalAlpha=1}
   cx.setLineDash([]);
@@ -169,7 +171,8 @@ function panProp(){const es=App.doc.ents.filter(e=>App.sel.has(e.id)),d=$('pProp
       k.push(h('label',{},'A izquierdas',h('input',{type:'checkbox',checked:!!r.izq,onchange:x=>{r.izq=x.target.checked;guardarHist()}})),h('button',{className:'bt',onclick:()=>{delete e.ros;guardarHist()}},'Quitar la rosca'))}
     if(e.t==='T'){k.push(campo('Texto',e.s,v=>e.s=v),campo('Altura',e.h,v=>e.h=Math.max(.1,v)),campo('Giro (°)',(e.rot||0)*180/Math.PI,v=>e.rot=v*Math.PI/180))}
     if(e.t==='D'){k.push(h('p',{className:'nota'},'Medida: '+G.textoCota({...e,s:''})),campo('Texto',e.s||'',v=>e.s=v,{placeholder:'4x <>  H7…',title:'<> se sustituye por la medida'}),campo('Altura (papel)',e.h||3.5,v=>e.h=Math.max(.5,v)))}
-    if(e.t==='H')k.push(campo('Separación',e.g||3,v=>e.g=Math.max(.2,v)),campo('Ángulo (°)',e.an??45,v=>e.an=v))}
+    if(e.t==='H'){k.push(campo('Separación',e.g||3,v=>e.g=Math.max(.2,v)),campo('Ángulo (°)',e.an??45,v=>e.an=v));derivadas();const hs=new Map((dv.c&&dv.c.de.get(e.id)||[]).map(x=>[x.id,x]));
+      if(hs.size){k.push(h('p',{className:'nota'},'Huecos por los que pasa el corte'));for(const x of hs.values()){const c=App.doc.ents.find(y=>y.id===x.id);k.push(h('label',{style:'grid-template-columns:minmax(0,1fr) 22px'},x.nom+(c&&c.c?` (${G.num(c.c[0])} ; ${G.num(c.c[1])})`:''),h('input',{type:'checkbox',checked:dv.c.si.get(e.id).has(x.id),onchange:z=>{const si=dv.c.si.get(e.id);e.sin=[...hs.keys()].filter(i=>i===x.id?!z.target.checked:!si.has(i));guardarHist()}})))}}}}
   k.push(h('button',{className:'bt',onclick:borraSel},'Borrar'));d.replaceChildren(...k)}
 function borraSel(){if(!App.sel.size)return;App.doc.ents=App.doc.ents.filter(e=>!App.sel.has(e.id));App.sel.clear();guardarHist()}
 function panHoja(){const s=App.doc.hoja,c=s.caj;$('pHoja').replaceChildren(h('label',{},'Ver hoja',h('input',{type:'checkbox',checked:s.ver,onchange:e=>{s.ver=e.target.checked;guardarHist()}})),elige('Formato',s.fmt,Object.keys(FMT).map(k=>[k,k==='A4'?'A4 vertical':k==='A4H'?'A4 horizontal':k]),v=>s.fmt=v),

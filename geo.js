@@ -138,7 +138,9 @@ function rayado(e){
   const o=[],a=(e.an??45)*Math.PI/180,g=e.g||3,u=[Math.cos(a),Math.sin(a)],n=[-u[1],u[0]],pr=e.loops.flat().map(p=>p[0]*n[0]+p[1]*n[1]);
   const m0=Math.min(...pr),m1=Math.max(...pr);if((m1-m0)/g>4000)return o;
   for(let k=Math.ceil(m0/g);k*g<m1;k++){const d=k*g+1e-6,xs=[];for(const l of e.loops)for(let i=0,j=l.length-1;i<l.length;j=i++){const p=l[i],q=l[j],s=p[0]*n[0]+p[1]*n[1]-d,t=q[0]*n[0]+q[1]*n[1]-d;if((s>0)!==(t>0)){const w=s/(s-t),x=p[0]+(q[0]-p[0])*w,y=p[1]+(q[1]-p[1])*w;xs.push(x*u[0]+y*u[1])}}
-    xs.sort((x,y)=>x-y);for(let i=0;i+1<xs.length;i+=2)o.push({k:'l',pts:[[xs[i]*u[0]+d*n[0],xs[i]*u[1]+d*n[1]],[xs[i+1]*u[0]+d*n[0],xs[i+1]*u[1]+d*n[1]]]})}
+    xs.sort((x,y)=>x-y);let tr=[];for(let i=0;i+1<xs.length;i+=2)tr.push([xs[i],xs[i+1]]);
+    for(const l of e.quita||[]){const c=[];for(let i=0,j=l.length-1;i<l.length;j=i++){const s=l[i][0]*n[0]+l[i][1]*n[1]-d,t=l[j][0]*n[0]+l[j][1]*n[1]-d;if((s>0)!==(t>0)){const w=s/(s-t);c.push((l[i][0]+(l[j][0]-l[i][0])*w)*u[0]+(l[i][1]+(l[j][1]-l[i][1])*w)*u[1])}}if(c.length<2)continue;const a=Math.min(...c),b=Math.max(...c);tr=tr.flatMap(([p,q])=>b<=p||a>=q?[[p,q]]:[[p,a],[b,q]].filter(z=>z[1]-z[0]>1e-6))}
+    xs.length=0;for(const t of tr)xs.push(...t);for(let i=0;i+1<xs.length;i+=2)o.push({k:'l',pts:[[xs[i]*u[0]+d*n[0],xs[i]*u[1]+d*n[1]],[xs[i+1]*u[0]+d*n[0],xs[i+1]*u[1]+d*n[1]]]})}
   return o;
 }
 function prims(e,esc=1){ // esc = mm de modelo por mm de papel

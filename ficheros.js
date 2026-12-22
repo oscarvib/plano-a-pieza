@@ -7,7 +7,7 @@ async function guarda(ext,data){let n=base()+'.'+ext;
   if(window.claude&&claude.use){dl=dl||await claude.use('downloads');if(!dl)return aviso('Aquí no se pueden descargar ficheros. Abre la página en claude.ai desde un navegador.');if(ext==='dxf')n+='.txt';
     try{await dl.save({filename:n,data});aviso(ext==='dxf'?'Guardado como .dxf.txt. Quítale el «.txt» al nombre y ya se abre en cualquier CAD.':'Guardado: '+n,8000)}catch(e){aviso(e&&e.code==='declined'?'Descarga cancelada.':'No se pudo guardar el fichero ('+((e&&e.code)||'error')+').')}return}
   const u=URL.createObjectURL(new Blob([data]));const a=h('a',{href:u,download:n});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
-const todo=()=>[...[...visibles(),...derivadas()].map(e=>({g:e.gr||App.doc.capas[e.la].g,lt:LT[App.doc.capas[e.la].lt],ps:G.prims(e,esc())})),...hojaPrims().prims.map(q=>({g:q.g,lt:[],ps:[q]}))];
+const todo=()=>[...pintables().map(e=>({g:e.gr||App.doc.capas[e.la].g,lt:LT[App.doc.capas[e.la].lt],ps:G.prims(e,esc())})),...hojaPrims().prims.map(q=>({g:q.g,lt:[],ps:[q]}))];
 const papel=()=>{const s=App.doc.hoja,[w,al]=FMT[s.fmt],k=s.esc;return{w,al,P:p=>[(p[0]-s.x)*k,(p[1]-s.y)*k],k}};
 const med=(()=>{const c=document.createElement('canvas').getContext('2d');c.font='100px Helvetica,Arial,sans-serif';return t=>c.measureText(t).width/100})();
 Fich.svg=()=>{const{w,al,P,k}=papel(),f=v=>+v.toFixed(3),Q=p=>{const q=P(p);return[f(q[0]),f(al-q[1])]},x=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);let o='';
@@ -27,7 +27,7 @@ Fich.dxf=()=>{const o=[],w=(...a)=>{for(let i=0;i<a.length;i+=2)o.push(a[i],a[i+
   for(const[n,d,l]of[['CONTINUOUS','',[]],['HIDDEN','_ _ _',[3,-1.5]],['CENTER','__ _ __',[8,-1.5,1,-1.5]]]){w(0,'LTYPE',2,n,70,0,3,d,72,65,73,l.length,40,f(l.reduce((a,b)=>a+Math.abs(b),0)));l.forEach(v=>w(49,v))}
   const cs=Object.values(App.doc.capas);w(0,'ENDTAB',0,'TABLE',2,'LAYER',70,cs.length);for(const c of cs)w(0,'LAYER',2,nl(c),70,0,62,ACI(c.col),6,{oculta:'HIDDEN',eje:'CENTER'}[c.lt]||'CONTINUOUS');
   w(0,'ENDTAB',0,'TABLE',2,'STYLE',70,1,0,'STYLE',2,'STANDARD',70,0,40,0,41,1,50,0,71,0,42,2.5,3,'arial.ttf',4,'',0,'ENDTAB',0,'ENDSEC',0,'SECTION',2,'ENTITIES');
-  const G8=180/Math.PI;for(const e of[...App.doc.ents,...derivadas()]){const c=nl(App.doc.capas[e.la]);for(const q of G.prims(e,esc())){if(q.k==='l')for(let i=0;i+1<q.pts.length;i++)w(0,'LINE',8,c,10,f(q.pts[i][0]),20,f(q.pts[i][1]),11,f(q.pts[i+1][0]),21,f(q.pts[i+1][1]));
+  const G8=180/Math.PI;for(const e of pintables(App.doc.ents)){const c=nl(App.doc.capas[e.la]);for(const q of G.prims(e,esc())){if(q.k==='l')for(let i=0;i+1<q.pts.length;i++)w(0,'LINE',8,c,10,f(q.pts[i][0]),20,f(q.pts[i][1]),11,f(q.pts[i+1][0]),21,f(q.pts[i+1][1]));
     if(q.k==='a')q.a1-q.a0>G.TAU-1e-6?w(0,'CIRCLE',8,c,10,f(q.c[0]),20,f(q.c[1]),40,f(q.r)):w(0,'ARC',8,c,10,f(q.c[0]),20,f(q.c[1]),40,f(q.r),50,f(G.nz(q.a0)*G8),51,f(G.nz(q.a1)*G8));
     if(q.k==='f')w(0,'SOLID',8,c,10,f(q.pts[0][0]),20,f(q.pts[0][1]),11,f(q.pts[1][0]),21,f(q.pts[1][1]),12,f(q.pts[2][0]),22,f(q.pts[2][1]),13,f(q.pts[2][0]),23,f(q.pts[2][1]));
     if(q.k==='t'){w(0,'TEXT',8,c,10,f(q.p[0]),20,f(q.p[1]),40,f(q.h),1,tx(q.s),50,f(q.rot*G8));if(q.al==='c')w(72,1,11,f(q.p[0]),21,f(q.p[1]))}}}
