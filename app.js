@@ -21,7 +21,7 @@ const mete=(...es)=>{for(const e of es){e.id=nuevoId();if(!e.la)e.la=App.capa;if
 const cambia=(e,n)=>{const i=App.doc.ents.findIndex(x=>x.id===e.id);if(i>=0)App.doc.ents.splice(i,1,...[].concat(n).map((x,k)=>({...x,id:k?nuevoId():e.id})))};
 const visibles=()=>App.doc.ents.filter(e=>!App.doc.capas[e.la].off);
 let dv={};
-const derivadas=()=>{const l=App.res3&&App.res3.lista;if(dv.rev!==App.rev||dv.l!==l){let v=[],c=null;try{c=Rosca.cortes(App.doc,regs(),l);v=Rosca.enVistas(App.doc,regs(),l,c);v=v.concat(c.lineas.filter(a=>!v.some(b=>b.aris&&G.dist(a.p[0],b.p[0])<.01&&G.dist(a.p[1],b.p[1])<.01)))}catch(e){console.error(e)}dv={rev:App.rev,l,v,c}}return[...visibles().flatMap(e=>e.ros?Rosca.simbolo(e,App.doc):[]),...dv.v.filter(e=>!App.doc.capas[e.la].off)]};
+const derivadas=()=>{const l=App.res3&&App.res3.lista;if(dv.rev!==App.rev||dv.l!==l){let v=[],c=null;try{c=Rosca.cortes(App.doc,regs(),l);v=Rosca.enVistas(App.doc,regs(),l,c);v=v.concat(c.lineas.filter(a=>!v.some(b=>b.aris&&G.dist(a.p[0],b.p[0])<.01&&G.dist(a.p[1],b.p[1])<.01)),Rosca.ocultas(App.doc,regs(),l,c))}catch(e){console.error(e)}dv={rev:App.rev,l,v,c}}return[...visibles().flatMap(e=>e.ros?Rosca.simbolo(e,App.doc):[]),...dv.v.filter(e=>!App.doc.capas[e.la].off)]};
 /* lo que se pinta y exporta: rayados con sus huecos y aristas cortadas en línea llena */
 const pintables=(l=visibles())=>{const d=derivadas(),c=dv.c;return[...(c?l.map(e=>e.t==='H'&&c.quita.has(e.id)?{...e,quita:c.quita.get(e.id)}:c.llenas.has(e.id)?{...e,la:'cont'}:e):l),...d]};
 const libres=()=>visibles().filter(e=>!App.doc.capas[e.la].blq);

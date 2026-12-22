@@ -52,11 +52,12 @@ Rosca.huecos=(doc,reg,lista)=>{const M=entorno(doc,reg),sal=[];if(!M||!lista)ret
   const pon=(id,nom,bb,f,z,ex={})=>{const k=['planta','alzado','perfil'].find(k=>M[k]&&en(M[k].b,bb));if(!k||(!f&&k!=='planta'))return;const m=id+'|'+z.map(v=>v.toFixed(2));if(vis.has(m))return;vis.add(m);const g=M[k],iw=ix(g.W),a=aModelo(g,[bb[0],bb[1]]),b=aModelo(g,[bb[2],bb[3]]),alt=w=>g.O[iw]+w*g.W[iw];
     for(const o of['planta','alzado','perfil']){if(o===k||!M[o])continue;const v=M[o],eu=ix(v.U),ev=ix(v.V),i=eu===iw?ev:eu,pt=(p,w)=>{const m=[0,0,0];m[i]=p;m[iw]=alt(w);return[v.b[0]+(m[eu]-v.O[eu])*v.U[eu],v.b[1]+(m[ev]-v.O[ev])*v.V[ev]]},l=Math.min(a[i],b[i]),h=Math.max(a[i],b[i]);
       const pol=ex.p===undefined?[pt(l,z[0]),pt(h,z[0]),pt(h,z[1]),pt(l,z[1])]:(()=>{const t=ex.fin===z[0]?z[1]:z[0];return[pt(l,t),pt(l,ex.fin),pt((l+h)/2,ex.p),pt(h,ex.fin),pt(h,t)]})();
-      sal.push({id,nom,vista:o,pol,ciego:ex.p!==undefined,ros:/^Rosca/.test(nom),lados:[[pt(l,z[0]),pt(l,z[1])],[pt(h,z[0]),pt(h,z[1])],[pt(l,z[0]),pt(h,z[0])],[pt(l,z[1]),pt(h,z[1])]]})}};
+      sal.push({id,nom,vista:o,pol,ciego:ex.p!==undefined,ros:/^Rosca/.test(nom),red:!!cir(bb),eje:[pt((l+h)/2,z[0]),pt((l+h)/2,z[1])],lados:[[pt(l,z[0]),pt(l,z[1])],[pt(h,z[0]),pt(h,z[1])],[pt(l,z[0]),pt(h,z[0])],[pt(l,z[1]),pt(h,z[1])]]})}};
   const cir=bb=>doc.ents.find(e=>e.t==='C'&&doc.capas[e.la].con&&G.bbox(e).every((v,i)=>Math.abs(v-bb[i])<.05)),nombre=(bb,e)=>e?(e.ros?'Rosca '+Rosca.nombre(e.ros.d||e.r*2,e.ros.p):'Taladro Ø'+G.num(e.r*2)):`Hueco ${G.num(bb[2]-bb[0])}×${G.num(bb[3]-bb[1])}`;
   for(const o of lista){if(o.off||o.rosca)continue;
     if(o.ciego){const e=doc.ents.find(x=>x.id===o.ent);if(e)pon(e.id,nombre(0,e),G.bbox(e),lista.length&&M?{}:null,[o.w0,o.w1],{fin:o.fin,p:o.p});continue}
     if(o.eje)continue;const z=[Math.min(o.w0,o.w1),Math.max(o.w0,o.w1)];
+    if(o.dudosa){const t=lista.find(x=>!x.off&&x.modo==='resta'&&/^t/.test(x.id)&&x.f===o.f&&x.caras.some(c=>c.holes.some(h=>G.caja(h).every((v,i)=>Math.abs(v-G.caja(o.caras[0].outer)[i])<.05))));if(t)z[1]=t.w0}
     if(o.modo==='resta'){if(/^t/.test(o.id)&&o.auto)continue;for(const c of o.caras){const bb=G.caja(c.outer),e=cir(bb);pon(e?e.id:o.id,nombre(bb,e),bb,o.f,z)}}
     else if(!o.base)for(const c of o.caras)for(const h of c.holes){const bb=G.caja(h),igual=l=>G.caja(l).every((v,i)=>Math.abs(v-bb[i])<.05);
       if(lista.some(x=>!x.off&&!x.eje&&!x.rosca&&x.modo!=='resta'&&x.caras.some(k=>igual(k.outer))&&Math.min(x.w0,x.w1)<z[1]-.01&&Math.max(x.w0,x.w1)>z[0]+.01))continue; // lo rellena otra extrusión
@@ -75,6 +76,13 @@ Rosca.cortes=(doc,reg,lista)=>{const r={quita:new Map(),de:new Map(),si:new Map(
     for(const h of si){r.cortes.add(h.id+'|'+k);for(const[a,b]of h.lados){let hay=h.ciego;for(const x of doc.ents)if(x.t==='L'&&doc.capas[x.la]&&paralela(x,a,b)&&en(M[k].b,G.bbox(x))){if(doc.capas[x.la].lt==='oculta'){r.llenas.add(x.id);hay=true}else if(doc.capas[x.la].con)hay=true}
       if(!hay&&!r.lineas.some(x=>G.dist(x.p[0],a)<.01&&G.dist(x.p[1],b)<.01))r.lineas.push(G.L(a,b,'cont'))}}}
   return r};
+/* aristas ocultas y ejes de cualquier hueco en las vistas donde nadie los ha dibujado */
+Rosca.ocultas=(doc,reg,lista,cor)=>{const o=[],{M,huecos}=Rosca.huecos(doc,reg,lista);if(!M)return o;const ya=(l,a,b)=>l.some(x=>x.t==='L'&&(G.dist(x.p[0],a)<.02&&G.dist(x.p[1],b)<.02||G.dist(x.p[0],b)<.02&&G.dist(x.p[1],a)<.02));
+  for(const h of huecos){const b=M[h.vista].b,de=doc.ents.filter(x=>x.t==='L'&&doc.capas[x.la]&&en(b,G.bbox(x),12));
+    if(h.red){const[p,q]=h.eje,u=G.uni(G.sub(q,p)),a=G.add(p,u,-4),c=G.add(q,u,4);if(!de.some(x=>doc.capas[x.la].lt==='eje'&&paralela(x,p,q))&&!ya(o,a,c))o.push(G.L(a,c,doc.capas.eje?'eje':'oculta'))}
+    if(h.ros||h.ciego||cor.cortes.has(h.id+'|'+h.vista))continue; // estos ya tienen su propio dibujo
+    for(const[p,q]of h.lados)if(!de.some(x=>(doc.capas[x.la].con||doc.capas[x.la].lt==='oculta')&&paralela(x,p,q))&&!ya(o,p,q))o.push(G.L(p,q,'oculta'))}
+  return o};
 Rosca.enVistas=(doc,reg,lista,cor)=>{const o=[];if(!doc.ents.some(e=>(e.ros||e.prof>0)&&e.t==='C'))return o;const M=entorno(doc,reg);if(!M||!doc.capas.rosca||doc.capas.rosca.off)return o;
   for(const e of doc.ents){if(!(e.ros||e.prof>0)||e.t!=='C')continue;const q=Rosca.datos(e,doc),L=lados(M,e);if(!L)continue;
     const ci=(lista||[]).find(r=>r.ciego&&!r.off&&r.ent===e.id),alt=w=>L.f.O[L.iw]+w*L.f.W[L.iw];
