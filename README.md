@@ -3,6 +3,7 @@
 Dibujo mecánico 2D que se levanta a 3D, en el navegador y sin instalar nada.
 
 - Desde alzado, planta y perfil alineados, por extrusión o por revolución
+- Roscas métricas ISO en agujeros y ejes, con símbolo en el plano y hélice en 3D
 - Masa, centro de gravedad e inercias
 - Abre DXF y proyectos `.json`; guarda proyecto, PDF a escala, DXF, SVG, PNG, STL y STEP
 
@@ -21,6 +22,7 @@ También funciona abriendo `index.html` con doble clic, aunque así no se puede 
 | --- | --- |
 | `geo.js` | Geometría 2D, regiones cerradas y cotas |
 | `solido.js` | Interpretación de las vistas y construcción del sólido |
+| `rosca.js` | Roscas métricas: medidas, símbolo y hélice |
 | `app.js`, `ordenes.js` | Lienzo, paneles y órdenes de dibujo |
 | `vista3d.js` | Visor 3D, operaciones y masas |
 | `ficheros.js` | Lectura y escritura de ficheros |

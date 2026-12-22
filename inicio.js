@@ -4,7 +4,7 @@ const svg=d=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg
 $('tools').append(...Object.entries(ORD).map(([k,o])=>o?h('button',{title:`${o.n} (${o.a.toUpperCase()})`,'aria-label':o.n,'data-o':k,onclick:()=>{Cmd.lanza(k);if(matchMedia('(pointer:fine)').matches)$('cmd').focus({preventScroll:true})}},svg(o.i)):h('i')));
 const cierraMenus=()=>document.querySelectorAll('header details[open]').forEach(d=>d.open=false);
 $('mArchivo').append(...[...Fich.menu,['Teclas y órdenes (F1)',()=>$('ayuda').showModal()]].map(([t,f])=>h('button',{onclick:()=>{cierraMenus();f()}},t)));
-$('mEjemplos').append(...[['soporte','Soporte con cubo (tres vistas)'],['eje','Eje escalonado (revolución)'],['brida','Brida de 6 taladros (extrusión)']].map(([k,t])=>h('button',{onclick:()=>{cierraMenus();cargar(EJ[k]());V3.dir='iso'}},t)));
+$('mEjemplos').append(...[['soporte','Soporte con cubo (tres vistas)'],['eje','Eje escalonado (revolución)'],['brida','Brida de 6 taladros (extrusión)'],['tornillo','Tornillo y placa con roscas']].map(([k,t])=>h('button',{onclick:()=>{cierraMenus();cargar(EJ[k]());V3.dir='iso'}},t)));
 addEventListener('pointerdown',e=>{if(!e.target.closest('header details'))cierraMenus()},true);
 $('fich').onchange=e=>{const f=e.target.files[0];if(f)Fich.abre(f);e.target.value=''};
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)Fich.abre(f)});

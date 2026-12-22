@@ -15,25 +15,27 @@ V3.ops=()=>{const d=App.doc,reg=regs();let ops=[],res={avisos:[]};
   if(d.modo==='vistas'){res=S.vistas(d,reg);if(res.error){if(!d.ops.length)return res;res.avisos=[res.error]}else ops=res.ops.map(o=>({...o,...(d.ovr[o.id]||{}),auto:true}))}
   for(const o of d.ops){const q=o.sem.map(s=>G.caraEn(reg,s)),caras=[...new Set(q.filter(Boolean))];let f=null;if(res.M&&caras.length)for(const k of['planta','alzado','perfil']){const g=res.M[k];if(g&&caras.every(c=>c.bb[0]>=g.b[0]-.05&&c.bb[1]>=g.b[1]-.05&&c.bb[2]<=g.b[2]+.05&&c.bb[3]<=g.b[3]+.05))f=g}
     ops.push({...o,caras,f,perdida:!caras.length})}
+  const q=Rosca.ops(d,ops,res.M);if(q.ops.length||q.avisos.length){ops=[...ops,...q.ops.map(o=>({...o,...(d.ovr[o.id]||{})}))];res.avisos=[...(res.avisos||[]),...q.avisos]}
   res.lista=ops;return res};
 V3.haz=()=>{
-  const r=V3.ops();App.res3=r;App.vis=r.v||null;let s=null;
-  if(!r.error&&M){try{s=S.solido(M,r.lista)}catch(e){console.error(e);r.error='No he podido construir el sólido con estas operaciones.'}}
+  const r=V3.ops();App.res3=r;App.vis=r.v||null;let s=null,liso=null; // liso: el sólido sin hélices, para dibujar solo las aristas de la pieza
+  if(!r.error&&M){try{s=S.solido(M,r.lista.filter(o=>!o.rosca));V3.vol=s?s.volume():0;const ro=r.lista.filter(o=>o.rosca&&!o.off);if(s&&ro.length&&App.doc.ros3!=='simple'){const x=Rosca.talla(M,s,ro);if(x!==s){liso=s;s=x}}}catch(e){console.error(e);r.error='No he podido construir el sólido con estas operaciones.'}}
   V3.malla=null;V3.err=r.error;
-  if(s){const m=S.malla(s);V3.malla=m;V3.vol=s.volume();const b=s.boundingBox();rmin=b.min;rmax=b.max;let v=m;const e=$('corte').value;
-    if(e!==''){const i=+e,n=[0,0,0];n[i]=i===1?1:-1;const pos=rmin[i]+(rmax[i]-rmin[i])*$('corteV').value/100,q=s.trimByPlane(n,n[i]*pos);v=S.malla(q);q.delete()}
-    muestra3(v);s.delete()}else if(ren){grupo.clear();redraw()}
+  if(s){const m=S.malla(s);V3.malla=m;const b=s.boundingBox();rmin=b.min;rmax=b.max;let v=m,a=liso?S.malla(liso):null;const e=$('corte').value;
+    if(e!==''){const i=+e,n=[0,0,0];n[i]=i===1?1:-1;const pos=rmin[i]+(rmax[i]-rmin[i])*$('corteV').value/100,q=s.trimByPlane(n,n[i]*pos);v=S.malla(q);q.delete();if(liso){const k=liso.trimByPlane(n,n[i]*pos);a=S.malla(k);k.delete()}}
+    muestra3(v,a);s.delete();if(liso)liso.delete()}else if(ren){grupo.clear();redraw()}
   $('m3').textContent=s||!M?(M&&ren?'':$('m3').textContent):r.error||(App.doc.modo==='manual'?'Dibuja un contorno cerrado y usa Extruir o Revolucionar.':'Aún no hay sólido.');
   $('i3').textContent=s?`${[0,1,2].map(i=>G.num(rmax[i]-rmin[i])).join(' × ')} mm`:'';
   pan3();panMasa();pinta()};
-function muestra3(m){if(!ren)return;
+function muestra3(m,ar){if(!ren)return;
   const n=m.t.length,pos=new Float32Array(n*3),nor=new Float32Array(n*3),fn=[],mapa=new Map(),clave=i=>`${Math.round(m.v[i*3]*1e3)},${Math.round(m.v[i*3+1]*1e3)},${Math.round(m.v[i*3+2]*1e3)}`;
   for(let i=0;i<n;i+=3){const p=[0,1,2].map(k=>new T.Vector3().fromArray(m.v,m.t[i+k]*3)),v=new T.Vector3().crossVectors(p[1].clone().sub(p[0]),p[2].clone().sub(p[0]));fn.push(v);for(let k=0;k<3;k++){p[k].toArray(pos,(i+k)*3);const c=clave(m.t[i+k]);mapa.has(c)?mapa.get(c).push(i/3):mapa.set(c,[i/3])}}
   const u=fn.map(v=>v.clone().normalize()),a=new T.Vector3();
   for(let i=0;i<n;i++){a.set(0,0,0);const f=i/3|0;for(const g of mapa.get(clave(m.t[i])))if(u[g].dot(u[f])>.8)a.add(fn[g]);a.normalize().toArray(nor,i*3)}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));
+  let gl=g;if(ar){gl=new T.BufferGeometry();gl.setAttribute('position',new T.BufferAttribute(ar.v,3));gl.setIndex(new T.BufferAttribute(ar.t,1))}
   for(const o of[...grupo.children]){o.geometry.dispose();o.material.dispose()}grupo.clear();
-  grupo.add(new T.Mesh(g,new T.MeshStandardMaterial({color:tema.osc?0x8fa3e8:0xb9c4e6,roughness:.62,metalness:.12,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),new T.LineSegments(new T.EdgesGeometry(g,25),new T.LineBasicMaterial({color:tema.osc?0xe9ecf8:0x0b0d14})));
+  grupo.add(new T.Mesh(g,new T.MeshStandardMaterial({color:tema.osc?0x8fa3e8:0xb9c4e6,roughness:.62,metalness:.12,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),new T.LineSegments(new T.EdgesGeometry(gl,25),new T.LineBasicMaterial({color:tema.osc?0xe9ecf8:0x0b0d14})));
   const c=new T.Vector3((rmin[0]+rmax[0])/2,(rmin[1]+rmax[1])/2,(rmin[2]+rmax[2])/2),r=Math.max(1,Math.hypot(...[0,1,2].map(i=>rmax[i]-rmin[i]))/2),firma=[...rmin,...rmax].map(x=>x.toFixed(1)).join();
   rad=r;cen=c;if(firma!==ult){ult=firma;V3.vista(V3.dir||'iso')}else redraw()}
 V3.vista=k=>{if(!ren||!cen)return;V3.dir=k;const d={iso:[-1,-1.35,.95],fr:[0,-1,0],pl:[0,0,1],pe:[-1,0,0]}[k];cam.up.set(0,k==='pl'?1:0,k==='pl'?0:1);cam.position.copy(cen).addScaledVector(new T.Vector3(...d).normalize(),rad*20);cam.near=rad*.1;cam.far=rad*60;cam.lookAt(cen);cam.alto=rad*1.12;const w=$('w3').clientWidth/$('w3').clientHeight;if(w<1)cam.alto/=w;V3.tam()};
@@ -56,13 +58,14 @@ function pan3(){const d=App.doc,r=App.res3||{lista:[]},k=[];
   k.push(elige('Cómo',d.modo,[['vistas','Desde las vistas'],['manual','Con operaciones mías']],v=>d.modo=v));
   if(d.modo==='vistas')k.push(elige('Sistema',(r.v&&r.v.diedro)||d.diedro,[[1,'Primer diedro (europeo)'],[3,'Tercer diedro']],v=>d.diedro=+v));
   k.push(h('div',{className:'fila'},h('button',{className:'bt pr',onclick:()=>Cmd.lanza('extruir')},'Extruir'),h('button',{className:'bt pr',onclick:()=>Cmd.lanza('revolucionar')},'Revolucionar')));
+  if((r.lista||[]).some(o=>o.rosca))k.push(elige('Roscas',d.ros3||'real',[['real','Hélice real'],['simple','Lisas, solo en el plano']],v=>d.ros3=v));
   if(r.error)k.push(h('p',{className:'nota err'},r.error));for(const a of r.avisos||[])k.push(h('p',{className:'nota'},a));
   for(const o of r.lista||[]){const set=c=>{if(o.auto)d.ovr[o.id]={...(d.ovr[o.id]||{}),...c};else Object.assign(d.ops.find(x=>x.id===o.id),c)};
     const n=(l,q)=>h('label',{},h('small',{},l),campo('',o[q],v=>set({[q]:v})).lastChild);
     k.push(h('div',{className:'op'+(o.off?' off':'')},h('div',{className:'cab'},h('input',{type:'checkbox',checked:!o.off,'aria-label':'Usar '+o.nom,onchange:e=>{set({off:!e.target.checked});guardarHist()}}),h('span',{},o.nom+(o.vista&&!o.base?` · ${S.NOM[o.vista].toLowerCase()}`:'')),
       o.auto?(d.ovr[o.id]?h('button',{className:'ic',title:'Volver a lo que dice el plano',onclick:()=>{delete d.ovr[o.id];guardarHist()}},'Restaurar'):null):h('button',{title:'Eliminar la operación','aria-label':'Eliminar '+o.nom,onclick:()=>{d.ops=d.ops.filter(x=>x.id!==o.id);guardarHist()}},'✕')),
       o.perdida?h('small',{className:'err'},'Su contorno ya no está cerrado en el plano.'):null,
-      o.base?null:h('div',{className:'val'},h('label',{},h('small',{},'Tipo'),elige('',o.modo,[['union','Añadir'],['resta','Quitar'],['comun','Común']],v=>set({modo:v}))),...(o.eje?[n('Grados','grados')]:[n('Desde','w0'),n('Hasta','w1')]))))}
+      o.base?null:h('div',{className:'val'},o.rosca?h('small',{},'Tramo roscado'):h('label',{},h('small',{},'Tipo'),elige('',o.modo,[['union','Añadir'],['resta','Quitar'],['comun','Común']],v=>set({modo:v}))),...(o.eje?[n('Grados','grados')]:[n('Desde','w0'),n('Hasta','w1')]))))}
   $('p3').replaceChildren(...k)}
 const MAT=[['7850','Acero'],['8000','Acero inoxidable'],['7200','Fundición gris'],['2700','Aluminio'],['8800','Bronce'],['8500','Latón'],['4430','Titanio'],['1140','Nailon'],['1410','POM']];
 function panMasa(){const d=App.doc,m=V3.malla&&S.masas(V3.malla,d.ro),e=x=>x===0?'0':Math.abs(x)<1e-9?'0':x.toPrecision(4).replace('.',',').replace(/e(.+)/,'·10^$1'),k=[elige('Material',MAT.some(x=>+x[0]===d.ro)?d.ro:'',[...(MAT.some(x=>+x[0]===d.ro)?[]:[['','Otro']]),...MAT],v=>{if(v)d.ro=+v}),campo('Densidad (kg/m³)',d.ro,v=>d.ro=Math.max(1,v))];

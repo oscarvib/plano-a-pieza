@@ -7,7 +7,7 @@ const Cmd={g:null,r:null,ult:null,
   di(){const r=this.r;$('msg').textContent=r?`${ORD[this.id].n}: ${r.q}${r.def!==undefined?` <${typeof r.def==='number'?G.num(r.def):r.def}>`:''}`:'Orden:';$('ops').replaceChildren(...(r?[...Object.entries(r.ops||{}).map(([k,t])=>h('button',{onclick:()=>this.sigue({o:k}),title:'Tecla '+k},t)),...(r.fin?[h('button',{onclick:()=>this.intro('')},r.fin)]:[]),h('button',{onclick:()=>this.cancela()},'Cancelar')]:[]))},
   quierePunto(){return this.r?!!this.r.pt:arr&&arr.t==='pinza'},
   previa(){if(!this.r||!App.pt||!App.raton||!this.r.prev)return[];try{return(this.r.prev(App.pt)||[]).filter(Boolean)}catch{return[]}},
-  clic(s){const r=this.r;if(!r)return;mueve(s);if(r.ent){const e=toca(...s,r.ent);if(!e)return aviso('Ahí no hay '+({L:'ninguna línea',LCA:'ninguna línea, círculo o arco',CA:'ningún círculo ni arco'}[r.ent]||'nada')+'.');return this.sigue({e,p:aM(...s)})}if(r.pt)this.sigue({p:[...App.pt]})},
+  clic(s){const r=this.r;if(!r)return;mueve(s);if(r.ent){const e=toca(...s,r.ent);if(!e)return aviso('Ahí no hay '+({L:'ninguna línea',LCA:'ninguna línea, círculo o arco',CA:'ningún círculo ni arco',LC:'ninguna línea ni círculo'}[r.ent]||'nada')+'.');return this.sigue({e,p:aM(...s)})}if(r.pt)this.sigue({p:[...App.pt]})},
   alterna(e,sh){if(this.r||sh){App.sel.has(e.id)?App.sel.delete(e.id):App.sel.add(e.id)}else{App.sel.clear();App.sel.add(e.id)}selCambia()},
   regiones(v,vent){const R=regs();if(vent){const a=aM(...v[0]),b=aM(...v[1]),x=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];for(const c of R.caras)if(c.bb[0]>=x[0]&&c.bb[1]>=x[1]&&c.bb[2]<=x[2]&&c.bb[3]<=x[3]&&!App.resal.includes(c))App.resal.push(c)}
     else{const c=G.caraEn(R,aM(...v[0]));if(!c)return aviso('Ahí no hay una región cerrada. Las líneas de la capa Contorno tienen que tocarse en las esquinas.');const i=App.resal.indexOf(c);i<0?App.resal.push(c):App.resal.splice(i,1)}pinta()},
@@ -32,7 +32,7 @@ const cua=(a,b)=>[[a,[b[0],a[1]]],[[b[0],a[1]],b],[b,[a[0],b[1]]],[[a[0],b[1]],a
 const otrosDe=e=>visibles().filter(x=>x.id!==e.id&&'LCA'.includes(x.t));
 function colisa(a,b,r){const k=G.ang(a,b),n=[-Math.sin(k),Math.cos(k)];return[G.L(G.add(a,n,r),G.add(b,n,r)),G.L(G.add(a,n,-r),G.add(b,n,-r)),G.A(a,r,k+Math.PI/2,k-Math.PI/2),G.A(b,r,k-Math.PI/2,k+Math.PI/2)]}
 const ejeCap=()=>App.doc.capas.eje?'eje':App.capa,cotaCap=()=>App.doc.capas.cota?'cota':App.capa;
-const mem={r:5,ch:2,df:10,h:20,n:6,txt:5};
+const mem={M:8,r:5,ch:2,df:10,h:20,n:6,txt:5};
 function*parejaLineas(q,hace){const a=yield{q:q+' Primera línea',ent:'L'};if(!a.e)return;App.sel.add(a.e.id);const b=yield{q:'Segunda línea',ent:'L',prev:()=>{const e=App.raton&&toca(...App.raton,'L');if(!e||e.id===a.e.id)return[];const k=hace(a,{e,p:aM(...App.raton)});return k?[k.arco,k.a,k.b]:[]}};App.sel.clear();if(!b.e||b.e.id===a.e.id)return;const k=hace(a,b);if(!k)return aviso('Con esas dos líneas no sale: comprueba que no sean paralelas y que quepa.');cambia(a.e,k.a);cambia(b.e,k.b);if(k.arco)mete(k.arco)}
 function*transforma(es,f){const id=new Set(es.map(e=>e.id)),pares=[];for(const e of es){const n=f(e);pares.push([e,n]);cambia(e,n)}asocia(pares,id)}
 function*regionesPide(q){App.resal=[];yield{q,region:true,fin:'Listo'};const r=App.resal;App.resal=[];return r}
@@ -46,6 +46,21 @@ const ORD={
  eje:{n:'Ejes de círculo',a:'ej',i:'M12 6a6 6 0 1 0 .01 0M12 2V22M2 12H22',*f(){for(;;){const v=yield{q:'Designa un círculo o arco',ent:'CA',fin:'Terminar'};if(!v.e)return;const{c,r}=v.e,d=r+3*esc();for(const u of[[d,0],[0,d]]){const l=ln(G.sub(c,u),G.add(c,u));l.la=ejeCap();mete(l)}}}},
  texto:{n:'Texto',a:'t',i:'M5 5H19M12 5V19',*f(){const p=(yield{q:'Punto de inserción',pt:true}).p;if(!p)return;const a=(yield{q:'Altura en papel (mm)',num:true,def:mem.txt}).n;mem.txt=a;const s=(yield{q:'Escribe el texto',txt:true}).s;if(s)mete({t:'T',p:[p],s,h:a*esc(),rot:0,la:App.capa==='cont'?'texto':App.capa})}},
  rayado:{n:'Rayado de corte',a:'h',i:'M4 4H20V20H4ZM4 12L12 4M4 20L20 4M12 20L20 12',*f(){const r=yield*regionesPide('Pincha dentro de las zonas a rayar');if(!r.length)return;const g=(yield{q:'Separación en papel (mm)',num:true,def:3}).n;for(const c of r)mete({t:'H',loops:[c.outer,...c.holes],g:g*esc(),an:45,la:App.doc.capas.ray?'ray':App.capa})}},
+ rosca:{n:'Rosca métrica',a:'ros',i:'M8 3H16V21H8ZM8 7L16 5M8 11L16 9M8 15L16 13M8 19L16 17',*f(){
+   const t=(yield{q:'¿Qué quieres roscar?',ops:{A:'Agujero',E:'Eje o tornillo'},def:'A'}).o;
+   if(t!=='E'){const d=(yield{q:'Métrica M',num:true,def:mem.M}).n;if(!(d>=1&&d<=300))return aviso('Escribe una métrica entre 1 y 300.');const p=(yield{q:`Paso (${G.num(Rosca.paso(d))} es el normal)`,num:true,def:Rosca.paso(d)}).n;if(!Rosca.valida(d,p))return aviso('Ese paso no vale para ese diámetro.');mem.M=d;
+     const r=Rosca.broca(d,p)/2,ros={k:'int',d,p};let n=0,ul=null;
+     for(;;){const v=yield{q:`Centro del agujero (broca Ø${G.num(r*2)})`,pt:true,centro:true,fin:'Terminar',prev:q=>[G.C(q,r),G.A(q,d/2,G.TAU*.265,G.TAU*.01)]};if(!v.p)break;
+       const ya=App.doc.ents.filter(e=>e.t==='C'&&App.doc.capas[e.la].con&&G.dist(e.c,v.p)<1e-3).sort((a,b)=>a.r-b.r)[0];
+       if(ya){const a=G.clone(ya);ya.r=r;ya.ros={...ros,r0:(a.ros&&a.ros.r0)||a.r};asocia([[a,ya]],new Set())}else{const c={...G.C(v.p,r,App.doc.capas[App.capa].con?App.capa:'cont'),ros:{...ros}};mete(c);for(const u of[[d/2+3*esc(),0],[0,d/2+3*esc()]])mete(G.L(G.sub(v.p,u),G.add(v.p,u),ejeCap()))}ul=v.p;n++;App.reg=null}
+     if(!ul)return;const s=(n>1?n+'x ':'')+Rosca.nombre(d,p),c=q=>({t:'D',k:'dia',p:[ul,G.pol(ul,d/2,G.ang(ul,q)),q],s,la:cotaCap()});const v=yield{q:`Posición del rótulo ${s}`,pt:true,fin:'Sin rótulo',prev:q=>[c(q)]};if(v.p)mete(c(v.p));return}
+   const v=yield{q:'Designa la arista del cilindro, o su círculo visto de frente',ent:'LC'};if(!v.e)return;const e=v.e;let d,x=null;
+   if(e.t==='C')d=e.r*2;else{x=Rosca.eje(e,App.doc);if(!x)return aviso('No encuentro una línea de eje paralela a esa arista. Dibújala en la capa Ejes y repite.',8000);d=x.d*2}
+   const p=(yield{q:`M${G.num(d)}. Paso`,num:true,def:Rosca.paso(d)}).n;if(!Rosca.valida(d,p))return aviso('Ese paso no vale para ese diámetro.');const ros={k:'ext',p};
+   if(x){const L=G.dist(...e.p),l=(yield{q:'Largo de rosca desde el extremo más cercano al clic',num:true,def:L}).n;if(!(l>0))return;ros.ini=G.dist(v.p,e.p[0])<=G.dist(v.p,e.p[1])?0:1;if(l<L-1e-6)ros.len=l}
+   e.ros=ros;if(!Rosca.normal(d))aviso(`M${G.num(d)} no es una medida normalizada. La rosca se hace igual.`,7000);
+   const s=Rosca.nombre(d,p),m=x&&x.pie(e.p[ros.ini]),c=q=>x?{t:'D',k:'ali',p:[e.p[ros.ini],G.sub(G.add(m,m),e.p[ros.ini]),q],s,la:cotaCap()}:{t:'D',k:'dia',p:[e.c,G.pol(e.c,e.r,G.ang(e.c,q)),q],s,la:cotaCap()};
+   const w=yield{q:`Posición del rótulo ${s}`,pt:true,fin:'Sin rótulo',prev:q=>[c(q)]};if(w.p)mete(c(w.p))}},
  '-1':0,
  cota:{n:'Cota lineal',a:'dl',i:'M4 5V19M20 5V19M4 12H20M8 9L4 12L8 15M16 9L20 12L16 15',*f(){const a=(yield{q:'Primer punto',pt:true}).p;if(!a)return;const b=(yield{q:'Segundo punto',pt:true,base:a,prev:p=>[ln(a,p)]}).p;if(!b)return;let k=null;const cual=p=>k||(Math.abs(a[0]-b[0])<1e-6?'v':Math.abs(a[1]-b[1])<1e-6?'h':(()=>{const x=Math.max(Math.min(a[0],b[0])-p[0],p[0]-Math.max(a[0],b[0]),0),y=Math.max(Math.min(a[1],b[1])-p[1],p[1]-Math.max(a[1],b[1]),0);return x>y?'v':'h'})()),d=p=>({t:'D',k:cual(p),p:[a,b,p],la:cotaCap()});for(;;){const v=yield{q:'Posición de la cota',pt:true,ops:{H:'Horizontal',V:'Vertical',A:'Alineada'},prev:p=>[d(p)]};if(v.o){k={H:'h',V:'v',A:'ali'}[v.o];continue}if(v.p)mete(d(v.p));return}}},
  diam:{n:'Cota de diámetro',a:'dd',i:'M12 4a8 8 0 1 0 .01 0M6 18L18 6',*f(){yield*cotaR('dia')}},
@@ -74,5 +89,5 @@ const ORD={
 function*cotaR(k){const v=yield{q:'Designa un círculo o arco',ent:'CA'};if(!v.e)return;const{c,r}=v.e,d=p=>({t:'D',k,p:[c,G.pol(c,r,G.ang(c,p)),p],la:cotaCap()});const p=(yield{q:'Posición del texto',pt:true,prev:p=>[d(p)]}).p;if(p)mete(d(p))}
 function*modoOp(){if(!V3.malla&&!App.doc.ops.length)return'union';const v=yield{q:'¿Qué hago con el sólido?',ops:{A:'Añadir',Q:'Quitar',C:'Dejar lo común'},def:'A'};return{A:'union',Q:'resta',C:'comun'}[v.o]||'union'}
 function ponOp(o){o.id=nuevoId();const d=App.doc;if(d.modo==='vistas'&&(!App.res3||App.res3.error))d.modo='manual';d.ops.push(o);if(document.getElementById('visores').className==='v2')verModo('23')}
-const ALIAS={linea:'linea','línea':'linea',circulo:'circulo',cc:'copiar',d:'mover',mi:'simetria',o:'desfase',tr:'recortar',rr:'recortar',ex:'alargar',f:'empalme',e:'borrar',ro:'girar',cp:'copiar',sc:'escalar',acolin:'cota',som:'rayado'};
+const ALIAS={linea:'linea','línea':'linea',circulo:'circulo',cc:'copiar',d:'mover',mi:'simetria',o:'desfase',tr:'recortar',rr:'recortar',ex:'alargar',f:'empalme',e:'borrar',ro:'girar',cp:'copiar',sc:'escalar',roscado:'rosca',acolin:'cota',som:'rayado'};
 for(const[k,o]of Object.entries(ORD))if(o){ALIAS[k]=k;ALIAS[o.a]=k}

@@ -1,0 +1,56 @@
+/* Roscas métricas ISO (perfil de 60°): medidas, símbolo en el plano y hélice en 3D.
+   La entidad roscada lleva ros:{k:'int'|'ext',d,p,izq,len,ini}. En 'ext' el diámetro sale de la geometría. */
+const Rosca={};
+{
+const TAB={1.6:[.35,1.25],2:[.4,1.6],2.5:[.45,2.05],3:[.5,2.5],4:[.7,3.3],5:[.8,4.2],6:[1,5],8:[1.25,6.8],10:[1.5,8.5],12:[1.75,10.2],14:[2,12],16:[2,14],18:[2.5,15.5],20:[2.5,17.5],22:[2.5,19.5],24:[3,21],27:[3,24],30:[3.5,26.5],33:[3.5,29.5],36:[4,32],39:[4,35],42:[4.5,37.5],45:[4.5,40.5],48:[5,43],52:[5,47],56:[5.5,50.5],60:[5.5,54.5],64:[6,58]};
+const fila=d=>TAB[+d.toFixed(3)];
+Rosca.normal=d=>!!fila(d);
+Rosca.paso=d=>{const f=fila(d);if(f)return f[0];let p=.35;for(const k of Object.keys(TAB).map(Number).sort((a,b)=>a-b))if(k<=d)p=TAB[k][0];return p};
+Rosca.broca=(d,p)=>{const f=fila(d);return f&&Math.abs(f[0]-p)<1e-6?f[1]:+(d-p).toFixed(3)};
+Rosca.valida=(d,p)=>p>=.1&&p<=d/3;
+Rosca.fondo=(d,p)=>d-1.22687*p; // núcleo del tornillo
+Rosca.nombre=(d,p,izq)=>`M${G.num(d)}${Math.abs(Rosca.paso(d)-p)<1e-6?'':'x'+G.num(p)}${izq?' LH':''}`;
+Rosca.eje=(e,doc)=>{const u=G.uni(G.sub(e.p[1],e.p[0]));let m=null;for(const x of doc.ents){if(x.t!=='L'||x.id===e.id||doc.capas[x.la]?.lt!=='eje')continue;const v=G.uni(G.sub(x.p[1],x.p[0]));if(Math.abs(u[0]*v[1]-u[1]*v[0])>1e-4)continue;const w=G.sub(e.p[0],x.p[0]),n=w[0]*-v[1]+w[1]*v[0],d=Math.abs(n);if(d>1e-3&&(!m||d<m.d)){const pie=p=>{const s=(p[0]-x.p[0][0])*v[0]+(p[1]-x.p[0][1])*v[1];return G.add(x.p[0],v,s)};m={d,pie}}}return m};
+/* datos resueltos de una entidad roscada */
+Rosca.datos=(e,doc)=>{const r=e.ros;if(!r)return null;
+  if(e.t==='C')return{...r,d:r.k==='int'?r.d:e.r*2,c:e.c};
+  if(e.t!=='L')return null;const x=Rosca.eje(e,doc);if(!x)return null;
+  const i=r.ini||0,a=e.p[i],b=e.p[1-i],L=G.dist(a,b),len=Math.min(r.len||L,L);return{...r,d:x.d*2,a,t:G.uni(G.sub(b,a)),o:x.pie(a),len,todo:len>L-1e-6}};
+Rosca.simbolo=(e,doc)=>{const q=Rosca.datos(e,doc);if(!q||!doc.capas.rosca||doc.capas.rosca.off)return[];const la='rosca';
+  if(q.c)return[{...G.A(q.c,(q.k==='int'?q.d:Rosca.fondo(q.d,q.p))/2,G.TAU*.265,G.TAU*.01,la)}];
+  const n=G.uni(G.sub(q.a,q.o)),r=Rosca.fondo(q.d,q.p)/2,o=[];for(const s of[1,-1]){const x=G.add(q.o,n,s*r);o.push(G.L(x,G.add(x,q.t,q.len),la))}
+  if(!q.todo){const x=G.add(q.o,q.t,q.len);o.push({...G.L(G.add(x,n,q.d/2),G.add(x,n,-q.d/2),la),gr:.5})}return o};
+
+/* operaciones 3D: busca en la lista a qué profundidad está cada agujero o cilindro */
+Rosca.ops=(doc,ops,M)=>{const sal=[],avisos=[];
+  for(const e of doc.ents){const q=Rosca.datos(e,doc);if(!e.ros)continue;if(!q){avisos.push('Una rosca exterior se ha quedado sin línea de eje paralela en el plano.');continue}
+    const nom='Rosca '+Rosca.nombre(q.d,q.p,q.izq),pon=(f,w0,w1,n=0)=>sal.push({id:'r-'+e.id+(n?'-'+n:''),nom,auto:true,rosca:q,f,w0,w1,modo:'rosca'});
+    if(!Rosca.valida(q.d,q.p)){avisos.push(`${nom}: el paso no cuadra con el diámetro.`);continue}
+    if(!q.c){let f=null;if(M)for(const k of['planta','alzado','perfil']){const g=M[k];if(g&&q.a[0]>=g.b[0]-.05&&q.a[0]<=g.b[2]+.05&&q.a[1]>=g.b[1]-.05&&q.a[1]<=g.b[3]+.05)f=g}pon(f,0,q.len);continue}
+    const b=G.bbox(e),es=l=>{const c=G.caja(l);return l.length>40&&c.every((v,i)=>Math.abs(v-b[i])<.05)};let n=0;const tr=[];
+    for(const o of ops){if(o.off||o.eje||!o.caras)continue;const fuera=o.caras.some(c=>es(c.outer)),hueco=o.caras.some(c=>c.holes.some(es));
+      const z=[Math.min(o.w0,o.w1),Math.max(o.w0,o.w1)];
+      if(q.k==='int'){if((fuera&&o.modo==='resta'&&!/^t/.test(o.id))||(hueco&&o.modo!=='resta'))tr.push({f:o.f,z})}
+      else if(fuera&&!hueco&&o.modo!=='resta'&&!o.base)tr.push({f:o.f,z});
+      else if(hueco&&o.modo==='resta'){const s=ops.find(x=>x!==o&&!x.off&&x.modo==='resta'&&/^t/.test(x.id)&&x.f===o.f&&x.caras.some(c=>es(c.outer)));tr.push({f:o.f,z:[z[0],s?s.w0:z[1]]})}}
+    // un mismo agujero repartido en extrusiones que se tocan es una sola rosca
+    tr.sort((a,b)=>a.z[0]-b.z[0]);const un=[];for(const t of tr){const u=un[un.length-1];if(u&&u.f===t.f&&t.z[0]<=u.z[1]+.01)u.z[1]=Math.max(u.z[1],t.z[1]);else un.push({f:t.f,z:[...t.z]})}
+    for(const t of un)pon(t.f,t.z[0],t.z[1],n++);
+    if(!un.length)avisos.push(`${nom}: ese círculo todavía no forma parte de ningún sólido.`)}
+  return{ops:sal,avisos}};
+/* aplica las hélices sobre el sólido; devuelve uno nuevo */
+Rosca.talla=(MF,s,ops)=>{const{CrossSection,Manifold}=MF,ba=[],g=x=>(ba.push(x),x);let r=s;const vueltas=ops.reduce((a,o)=>a+Math.abs(o.w1-o.w0)/o.rosca.p,0),N=vueltas>160?24:vueltas>70?32:48;
+  try{for(const o of ops){const q=o.rosca,w0=Math.min(o.w0,o.w1),len=Math.abs(o.w1-o.w0);if(o.off||len<1e-3)continue;
+    const prof=(q.k==='int'?.54127:.61343)*q.p,c=1/16,b=c+prof/q.p*Math.tan(Math.PI/6),R=q.d/2;
+    const us=[...Array(N)].map((_,i)=>i/N).concat([c,1-c,b,1-b]).sort((x,y)=>x-y).filter((x,i,v)=>!i||x-v[i-1]>1e-4);
+    const poli=us.map(u=>{const k=Math.min(u,1-u),z=k<=c?R:k>=b?R-prof:R-prof*(k-c)/(b-c);return G.pol([0,0],z,u*G.TAU)});
+    let m=g(g(CrossSection.ofPolygons([poli])).extrude(len,Math.max(1,Math.ceil(len/q.p*N/2)),360*len/q.p));
+    if(q.izq)m=g(m.mirror([1,0,0]));
+    if(q.k==='ext')m=g(g(Manifold.cylinder(len,R*1.02+.02,-1,96)).subtract(m));
+    const f=o.f||S.MARCO,A=(x,y,w)=>[0,1,2].map(i=>f.O[i]+(x-f.b[0])*f.U[i]+(y-f.b[1])*f.V[i]+w*f.W[i]),D=(x,y,w)=>[0,1,2].map(i=>x*f.U[i]+y*f.V[i]+w*f.W[i]);
+    if(q.c)m=g(m.transform([...f.U,0,...f.V,0,...f.W,0,...A(q.c[0],q.c[1],w0),1]));
+    else{const n=G.uni(G.sub(q.a,q.o)),k=q.t[0]*n[1]-q.t[1]*n[0],p=G.add(q.o,q.t,w0);m=g(m.transform([...D(n[0],n[1],0),0,...D(0,0,k),0,...D(q.t[0],q.t[1],0),0,...A(p[0],p[1],o.f?f.wm/2:0),1]))}
+    const v=r.subtract(m);if(r!==s)ba.push(r);r=v}
+    return r}finally{for(const b of ba)try{b.delete()}catch{}}};
+}
+if(typeof module!=='undefined')module.exports=Rosca;

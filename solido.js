@@ -48,12 +48,15 @@ function vistas(doc,reg){
     const f=M[k],iu=eje(f.U),iv=eje(f.V),iw=eje(f.W),tope=new Map(),aW=t=>{const a=(t[0]-f.O[iw])*f.W[iw],b=(t[1]-f.O[iw])*f.W[iw];return[Math.min(a,b),Math.max(a,b)]};
     for(const c of info[k].caras){
       if(!c.padre)continue;
-      const p=aM(f,[c.bb[0],c.bb[1]]),q=aM(f,[c.bb[2],c.bb[3]]),busca=oc=>{let r=null;
+      let p=aM(f,[c.bb[0],c.bb[1]]),q=aM(f,[c.bb[2],c.bb[3]]);const busca=oc=>{let r=null;
         for(const o of nom){if(o===k)continue;const g=M[o],eu=eje(g.U),ev=eje(g.V),i=[eu,ev].includes(iu)?iu:iv;const t=cruza(tramos(o,i,iw,p[i],oc),tramos(o,i,iw,q[i],oc)).map(t=>({t,o,i}));if(!t.length)continue;
           if(!r)r=t;else{const x=cruza(r.map(z=>z.t),t.map(z=>z.t));if(x.length)r=x.map(t=>({t,o,i}))}}return r||[]};
       const id=k[1]+':'+[...c.bb].map(x=>x.toFixed(1)).join(','),red=c.outer.length>40&&Math.abs((c.bb[2]-c.bb[0])-(c.bb[3]-c.bb[1]))<TOL;
       const que=red?`Ø${G.num(c.bb[2]-c.bb[0])}`:`${G.num(c.bb[2]-c.bb[0])}×${G.num(c.bb[3]-c.bb[1])}`;
-      const oc=busca(true),vi=busca(false);let hay=false;const luz=c.sil.outer===c.outer||c.sil?[{outer:c.outer,holes:[]}]:[];
+      let oc=busca(true),vi=busca(false),hay=false;
+      // agujero roscado: las ocultas pueden estar al diámetro que tenía antes de roscar o al nominal
+      if(red&&!oc.length&&!vi.length){const mx=(c.bb[0]+c.bb[2])/2,my=(c.bb[1]+c.bb[3])/2,e=doc.ents.find(e=>e.t==='C'&&e.ros&&e.ros.k==='int'&&d(e.c,[mx,my])<TOL);if(e)for(const r of[e.ros.r0,e.ros.d/2]){if(!r||oc.length)continue;p=aM(f,[mx-r,my-r]);q=aM(f,[mx+r,my+r]);oc=busca(true)}}
+      const luz=c.sil.outer===c.outer||c.sil?[{outer:c.outer,holes:[]}]:[];
       const quita=(t,s)=>{hay=true;let[a,b]=aW(t);ops.push({id:id+(s||''),nom:(red?'Taladro ':'Vaciado ')+que,vista:k,modo:'resta',caras:luz,f,w0:a,w1:b})};
       oc.forEach((x,n)=>quita(x.t,n?'-'+n:''));
       if(!hay&&vi.length){

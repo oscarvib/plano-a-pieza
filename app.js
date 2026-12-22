@@ -4,7 +4,7 @@ const h=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,b]of Objec
 const App={doc:null,sel:new Set(),rev:0,v:{x:0,y:0,z:2},ref:true,orto:false,rej:false,capa:'cont',raton:null,snap:null,guias:[],pista:[],resal:[]};
 const FMT={A4:[210,297],A4H:[297,210],A3:[420,297],A2:[594,420],A1:[841,594]};
 const LT={cont:[],oculta:[3,1.5],eje:[8,1.5,1,1.5]};
-const capasBase=()=>({cont:{n:'Contorno',col:'tinta',lt:'cont',g:.5,con:true},oculta:{n:'Oculta',col:'#1c62c9',lt:'oculta',g:.25},eje:{n:'Ejes',col:'#d2232a',lt:'eje',g:.18},cota:{n:'Cotas',col:'#0a7d55',lt:'cont',g:.18},ray:{n:'Rayado',col:'#7a6a4f',lt:'cont',g:.13},texto:{n:'Texto',col:'tinta',lt:'cont',g:.25},aux:{n:'Auxiliar',col:'#a13fc0',lt:'cont',g:.13}});
+const capasBase=()=>({cont:{n:'Contorno',col:'tinta',lt:'cont',g:.5,con:true},oculta:{n:'Oculta',col:'#1c62c9',lt:'oculta',g:.25},eje:{n:'Ejes',col:'#d2232a',lt:'eje',g:.18},cota:{n:'Cotas',col:'#0a7d55',lt:'cont',g:.18},rosca:{n:'Roscas',col:'tinta',lt:'cont',g:.18},ray:{n:'Rayado',col:'#7a6a4f',lt:'cont',g:.13},texto:{n:'Texto',col:'tinta',lt:'cont',g:.25},aux:{n:'Auxiliar',col:'#a13fc0',lt:'cont',g:.13}});
 const docNuevo=()=>({v:1,ents:[],capas:capasBase(),hoja:{fmt:'A3',esc:1,x:-40,y:-40,ver:true,caj:{titulo:'Sin título',num:'',material:'',autor:'',fecha:'',tol:'ISO 2768-m'}},ops:[],ovr:{},modo:'vistas',diedro:1,ro:7850,cotaH:3.5});
 const nuevoId=(()=>{let n=Date.now()%1e7;return()=>'e'+(n++).toString(36)})();
 const esc=()=>1/(App.doc.hoja.esc||1);
@@ -20,6 +20,7 @@ function cargar(d,limpio){const b=docNuevo();d={...b,...d,hoja:{...b.hoja,...(d.
 const mete=(...es)=>{for(const e of es){e.id=nuevoId();if(!e.la)e.la=App.capa;if(e.t==='D')e.h??=App.doc.cotaH;App.doc.ents.push(e)}};
 const cambia=(e,n)=>{const i=App.doc.ents.findIndex(x=>x.id===e.id);if(i>=0)App.doc.ents.splice(i,1,...[].concat(n).map((x,k)=>({...x,id:k?nuevoId():e.id})))};
 const visibles=()=>App.doc.ents.filter(e=>!App.doc.capas[e.la].off);
+const derivadas=()=>visibles().flatMap(e=>e.ros?Rosca.simbolo(e,App.doc):[]);
 const libres=()=>visibles().filter(e=>!App.doc.capas[e.la].blq);
 const regs=()=>App.reg||(App.reg=G.regiones(S.contorno(App.doc)));
 /* las cotas siguen a la geometría que acotan */
@@ -58,7 +59,7 @@ function pintaYa(){
   if(App.doc.hoja.ver){const q=hojaPrims(),s=App.doc.hoja;cx.setLineDash([]);cx.strokeStyle=tema.linea;cx.lineWidth=1;const p=aP([s.x,s.y+q.al*q.k]);cx.strokeRect(p[0],p[1],q.w*q.k*z,q.al*q.k*z);cx.strokeStyle=cx.fillStyle=tema.sua;for(const r of q.prims){cx.lineWidth=Math.max(1,r.g*q.k*z);trazaPrims(cx,[r],z,aP)}}
   if(App.resal.length){cx.fillStyle=tema.az;cx.globalAlpha=.25;for(const f of App.resal){cx.beginPath();for(const l of[f.outer,...f.holes]){l.forEach((p,i)=>{const s=aP(p);i?cx.lineTo(...s):cx.moveTo(...s)});cx.closePath()}cx.fill('evenodd')}cx.globalAlpha=1}
   const b0=aM(0,H),b1=aM(W,0);
-  for(const e of visibles()){const b=G.bbox(e);if(e.t!=='D'&&(b[2]<b0[0]||b[0]>b1[0]||b[3]<b0[1]||b[1]>b1[1]))continue;const ca=App.doc.capas[e.la];estilo(cx,ca,z);if(ca.blq)cx.globalAlpha=.5;const ps=G.prims(e,esc());
+  for(const e of[...visibles(),...derivadas()]){const b=G.bbox(e);if(e.t!=='D'&&(b[2]<b0[0]||b[0]>b1[0]||b[3]<b0[1]||b[1]>b1[1]))continue;const ca=App.doc.capas[e.la];estilo(cx,e.gr?{...ca,g:e.gr,con:true}:ca,z);if(ca.blq)cx.globalAlpha=.5;const ps=G.prims(e,esc());
     if(App.sel.has(e.id)){cx.save();cx.setLineDash([]);cx.strokeStyle=cx.fillStyle=tema.az;cx.globalAlpha=.35;cx.lineWidth+=5;trazaPrims(cx,ps.filter(q=>q.k!=='t'),z,aP);cx.restore()}
     trazaPrims(cx,ps,z,aP);cx.globalAlpha=1}
   cx.setLineDash([]);
@@ -158,6 +159,11 @@ function panProp(){const es=App.doc.ents.filter(e=>App.sel.has(e.id)),d=$('pProp
     if(e.t==='L'){const l=G.dist(...e.p),a=G.nz(G.ang(...e.p))*180/Math.PI;k.push(campo('Longitud',l,pone(e,v=>e.p[1]=G.pol(e.p[0],v,a*Math.PI/180))),campo('Ángulo (°)',a,pone(e,v=>e.p[1]=G.pol(e.p[0],l,v*Math.PI/180))));e.p.forEach((p,i)=>['X','Y'].forEach((n,j)=>k.push(campo(n+(i?' final':' inicial'),p[j],pone(e,v=>p[j]=v)))))}
     if(e.c){k.push(campo('Diámetro',e.r*2,pone(e,v=>e.r=Math.max(1e-3,v/2))),campo('Radio',e.r,pone(e,v=>e.r=Math.max(1e-3,v))));['X','Y'].forEach((n,j)=>k.push(campo('Centro '+n,e.c[j],pone(e,v=>e.c[j]=v))))}
     if(e.t==='A'){k.push(campo('Ángulo inicial',e.a0*180/Math.PI,v=>e.a0=G.nz(v*Math.PI/180)),campo('Ángulo final',e.a1*180/Math.PI,v=>e.a1=G.nz(v*Math.PI/180)))}
+    if(e.ros){const r=e.ros,q=Rosca.datos(e,App.doc);k.push(h('p',{className:'nota'},q?'Rosca '+Rosca.nombre(q.d,q.p,q.izq)+(r.k==='int'?` · broca Ø${G.num(e.r*2)}`:''):'Rosca sin línea de eje'));
+      if(r.k==='int')k.push(campo('Métrica M',r.d,pone(e,v=>{if(v>=1&&v<=300){r.d=v;r.p=Rosca.paso(v);e.r=Rosca.broca(v,r.p)/2}})));
+      k.push(campo('Paso',r.p,pone(e,v=>{const d=q?q.d:r.d;if(!Rosca.valida(d,v))return aviso('Ese paso no vale para ese diámetro.');r.p=v;if(r.k==='int')e.r=Rosca.broca(d,v)/2})));
+      if(e.t==='L')k.push(campo('Largo de rosca',q?q.len:r.len||0,v=>r.len=Math.max(.1,v)));
+      k.push(h('label',{},'A izquierdas',h('input',{type:'checkbox',checked:!!r.izq,onchange:x=>{r.izq=x.target.checked;guardarHist()}})),h('button',{className:'bt',onclick:()=>{delete e.ros;guardarHist()}},'Quitar la rosca'))}
     if(e.t==='T'){k.push(campo('Texto',e.s,v=>e.s=v),campo('Altura',e.h,v=>e.h=Math.max(.1,v)),campo('Giro (°)',(e.rot||0)*180/Math.PI,v=>e.rot=v*Math.PI/180))}
     if(e.t==='D'){k.push(h('p',{className:'nota'},'Medida: '+G.textoCota({...e,s:''})),campo('Texto',e.s||'',v=>e.s=v,{placeholder:'4x <>  H7…',title:'<> se sustituye por la medida'}),campo('Altura (papel)',e.h||3.5,v=>e.h=Math.max(.5,v)))}
     if(e.t==='H')k.push(campo('Separación',e.g||3,v=>e.g=Math.max(.2,v)),campo('Ángulo (°)',e.an??45,v=>e.an=v))}

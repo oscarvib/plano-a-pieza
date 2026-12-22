@@ -37,6 +37,15 @@ EJ.eje=()=>{ // Ø30x40, Ø45x60, Ø30x50, Ø20x30 ; chavetero y taladro
   return{ents:e,hoja:{fmt:'A4H',esc:1,x:-58,y:-105,ver:true,caj:{titulo:'Eje escalonado',material:'C45',num:'002',autor:'',fecha:'',tol:'ISO 2768-m'}},modo:'manual',
     ops:[{id:'o1',nom:'Revolución 360°',modo:'union',eje:[[-8,0],[188,0]],sem:[[20,0],[70,0],[105,0],[165,0],[124,0]],grados:360},{id:'o2',nom:'Chavetero',modo:'resta',sem:[[124,0]],w0:11,w1:20}]};
 };
+EJ.tornillo=()=>{ // tornillo M16 con cabeza hexagonal 24 y placa con rosca M16 y cuatro M6
+  const e=[];for(let i=0;i<6;i++)e.push(L(G.pol([0,0],24/Math.sqrt(3),i*Math.PI/3),G.pol([0,0],24/Math.sqrt(3),(i+1)*Math.PI/3),K));
+  e.push({...C([0,0],8,K),ros:{k:'ext',p:2}},L([-17,0],[17,0],X),L([0,-17],[0,17],X));
+  e.push(...rect(45,-30,60,60,K),{...C([75,0],7,K),ros:{k:'int',d:16,p:2}},L([64,0],[86,0],X),L([75,-11],[75,11],X));
+  for(const x of[55,95])for(const y of[-20,20])e.push({...C([x,y],2.5,K),ros:{k:'int',d:6,p:1}},L([x-6,y],[x+6,y],X),L([x,y-6],[x,y+6],X));
+  e.push({...cota('dia',[0,0],[8,0],[20,26]),s:'M16'},{...cota('dia',[75,0],[83,0],[112,12]),s:'M16'},{...cota('dia',[95,20],[98,20],[112,38]),s:'4x M6'},cota('h',[45,-30],[105,-30],[75,-52]),cota('h',[55,-20],[95,-20],[75,-42]),cota('v',[45,-30],[45,30],[32,0]));
+  return{ents:e,hoja:{fmt:'A4H',esc:1,x:-85,y:-110,ver:true,caj:{titulo:'Tornillo y placa roscada',material:'8.8',num:'004',autor:'',fecha:'',tol:'ISO 2768-m'}},modo:'manual',
+    ops:[{id:'o1',nom:'Cabeza',modo:'union',sem:[[10,1],[1,1]],w0:0,w1:10},{id:'o2',nom:'Caña',modo:'union',sem:[[1,1]],w0:10,w1:50},{id:'o3',nom:'Placa',modo:'union',sem:[[60,1]],w0:0,w1:15}]};
+};
 EJ.brida=()=>{ // chapa Ø160, Ø60 central, 6xØ14 en Ø120, e=20
   const e=[C([0,0],80,K),C([0,0],30,K),C([0,0],60,X),L([-88,0],[88,0],X),L([0,-88],[0,88],X)];
   for(let i=0;i<6;i++)e.push(C(G.pol([0,0],60,i*Math.PI/3+Math.PI/6),7,K));
