@@ -27,7 +27,7 @@ Vinc.para=(r,pt,m)=>{App.igual=null;if(!App.igu||!r||!r.igual||!r.base||App.bloq
   if(!u)return pt;const s=d[0]*u[0]+d[1]*u[1],e=cerca(ls.filter(e=>{const v=G.uni(G.sub(e.p[1],e.p[0]));return Math.abs(v[0]*u[1]-v[1]*u[0])<1e-5}),s);
   if(e&&!(App.guias.length>1)){App.igual={l:e};App.snap=null;return G.add(b,u,val(e))}
   if(par&&!App.guias.length&&!App.snap){App.igual={par};return G.add(b,u,s)}return pt};
-Vinc.texto=q=>q.par?'Paralela':[q.r&&`= Ø${G.num(q.r.r*2)}`,q.l&&`= ${G.num(val(q.l))}`,q.ancho&&`ancho = ${G.num(val(q.ancho))}`,q.alto&&`alto = ${G.num(val(q.alto))}`].filter(Boolean).join(' · ');
+Vinc.texto=q=>q.txt?q.txt:q.cota?'Alineada':q.fila||q.columna?'En '+[q.fila&&'fila',q.columna&&'columna'].filter(Boolean).join(' y '):q.par?'Paralela':[q.r&&`= Ø${G.num(q.r.r*2)}`,q.l&&`= ${G.num(val(q.l))}`,q.ancho&&`ancho = ${G.num(val(q.ancho))}`,q.alto&&`alto = ${G.num(val(q.alto))}`].filter(Boolean).join(' · ');
 
 /* ---- cambiar la medida de un objeto moviendo lo que está unido a él, como si tuviera una cota ---- */
 Vinc.pon=(id,v)=>{const e=App.doc.ents.find(x=>x.id===id);if(!e||!(v>0))return false;if(Math.abs(val(e)-v)<1e-7)return true;
@@ -61,4 +61,29 @@ Vinc.panel=e=>{const d=App.doc,k=[];if(e.lg){const m=Vinc.manda(d,e);k.push(h('p
 Vinc.campo=(l,e,k)=>{const c=campo(l,val(e)*k,v=>{v=Math.max(1e-3,v/k);const x=App.doc.ents.find(y=>y.id===e.id);App.edita=true;const c=App.doc.capas[x.la];if(x.lg){delete x.lg;setTimeout(()=>aviso('Medida forzada: ya no está vinculada.'),0)}
     if(c.con&&Vinc.pon(x.id,v))return;const y=App.doc.ents.find(z=>z.id===e.id),a=G.clone(y);if(L(y))y.p[1]=G.add(y.p[0],G.uni(G.sub(y.p[1],y.p[0])),v);else y.r=v;asocia([[a,y]],new Set())});
   if(e.lg){const i=c.lastChild;i.classList.add('vinc');i.title='Medida vinculada. Si escribes otra, se desvincula.'}return c};
+}
+
+/* ---- cotas alineadas: la línea de cota se para a la altura de otra, o a una separación fija ---- */
+const Cotas={SEP:8,PRI:10}; // mm de papel: entre cotas y de la primera al dibujo
+{
+const dir=d=>d.k==='h'?[1,0]:d.k==='v'?[0,1]:d.k==='ali'?G.uni(G.sub(d.p[1],d.p[0])):null,pr=(p,u)=>p[0]*u[0]+p[1]*u[1];
+const mismo=(u,v)=>v&&Math.abs(u[0]*v[1]-u[1]*v[0])<1e-5,otras=id=>visibles().filter(e=>e.t==='D'&&e.id!==id);
+Cotas.dir=dir;Cotas.paralelas=(a,b)=>{const u=dir(a);return!!u&&mismo(u,dir(b))};
+/* d: la cota tal como quedaría; m: cursor. Devuelve el punto corregido */
+Cotas.para=(d,pt,m,id)=>{if(!App.igu)return pt;const t=8/App.v.z,u=dir(d);
+  if(!u){if(d.k!=='dia'&&d.k!=='rad')return pt; // rótulos de diámetro: en fila o en columna con otros
+    const p=[...m],o={};for(const a of[0,1]){let q=null;for(const e of otras(id))if(e.k==='dia'||e.k==='rad'){const x=Math.abs(e.p[2][a]-m[a]);if(x<t&&(!q||x<q.x))q={e,x}}if(q){p[a]=q.e.p[2][a];o[a?'fila':'columna']=q.e}}
+    if(!o.fila&&!o.columna)return pt;App.igual=o;App.snap=null;App.guias=[];return p}
+  const n=[-u[1],u[0]],s=pr(m,n),i=[pr(d.p[0],u),pr(d.p[1],u)].sort((a,b)=>a-b),c=(i[0]+i[1])/2;let q=null;const l=otras(id).filter(e=>mismo(u,dir(e)));
+  const pisa=e=>{const j=[pr(e.p[0],u),pr(e.p[1],u)].sort((a,b)=>a-b);return Math.min(i[1],j[1])-Math.max(i[0],j[0])>1e-6}; // encima de otra no: ahí toca separarse
+  for(const e of l){if(pisa(e))continue;const v=pr(e.p[2],n),x=Math.abs(v-s),y=Math.abs((pr(e.p[0],u)+pr(e.p[1],u))/2-c);if(x<t&&(!q||x<q.x-1e-6||(x<q.x+1e-6&&y<q.y)))q={e,v,x,y}}
+  if(q)App.igual={cota:q.e};
+  else{const k=esc(),b=[pr(d.p[0],n),pr(d.p[1],n)],su=s>=Math.max(...b)?1:s<=Math.min(...b)?-1:0;if(!su)return pt;const prueba=(v,w)=>{const x=Math.abs(v-s);if(x<t*.75&&(!q||x<q.x))q={v,x,w}};
+    prueba((su>0?Math.max(...b):Math.min(...b))+su*Cotas.PRI*k,{txt:`Separación ${Cotas.PRI}`});
+    for(const e of l){const j=[pr(e.p[0],u),pr(e.p[1],u)].sort((a,b)=>a-b);if(j[1]<i[0]-1e-6||j[0]>i[1]+1e-6)continue;const v=pr(e.p[2],n);prueba(v+Cotas.SEP*k,{sep:e,txt:`Separación ${Cotas.SEP}`});prueba(v-Cotas.SEP*k,{sep:e,txt:`Separación ${Cotas.SEP}`})}
+    if(!q)return pt;App.igual=q.w}
+  App.snap=null;App.guias=[];return G.add(m,n,q.v-s)};
+/* lleva la cota e a la línea de la cota ref */
+Cotas.alinea=(ref,e)=>{const u=dir(ref);if(u){if(!mismo(u,dir(e)))return false;const n=[-u[1],u[0]];e.p[2]=G.add(e.p[2],n,pr(ref.p[2],n)-pr(e.p[2],n));return true}
+  if(!['dia','rad'].includes(ref.k)||!['dia','rad'].includes(e.k))return false;const a=Math.abs(ref.p[2][0]-e.p[2][0])<Math.abs(ref.p[2][1]-e.p[2][1])?0:1;e.p[2][a]=ref.p[2][a];return true};
 }

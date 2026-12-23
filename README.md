@@ -9,6 +9,7 @@ Dibujo mecánico 2D que se levanta a 3D, en el navegador y sin instalar nada.
 - Vistas en corte total o medio, sacadas del sólido, con control de líneas ocultas
 - Bloques: carga un DXF o parte del dibujo como un solo objeto, con escala, giro y punto de inserción
 - Medidas vinculadas: al dibujar se para en diámetros y longitudes que ya existen
+- Cotas que se alinean entre sí al colocarlas
 - Taladros pasantes o ciegos, con punta de 120°
 - Roscas métricas ISO en agujeros y ejes, con símbolo en el plano y hélice en 3D
 - Masa, centro de gravedad e inercias
