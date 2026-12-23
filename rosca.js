@@ -34,7 +34,7 @@ Rosca.ops=(doc,ops,M,ciegos)=>{const sal=[],avisos=[];
     for(const o of ops){if(o.off||o.eje||!o.caras)continue;const fuera=o.caras.some(c=>es(c.outer)),hueco=o.caras.some(c=>c.holes.some(es));
       const z=[Math.min(o.w0,o.w1),Math.max(o.w0,o.w1)];
       if(q.k==='int'){if((fuera&&o.modo==='resta'&&!/^t/.test(o.id))||(hueco&&o.modo!=='resta'))tr.push({f:o.f,z:o.dudosa?[z[0],(ops.find(x=>!x.off&&x.modo==='resta'&&/^t/.test(x.id)&&x.f===o.f&&x.caras.some(c=>c.holes.some(es)))||{w0:z[1]}).w0]:z})}
-      else if(fuera&&!hueco&&o.modo!=='resta'&&!o.base)tr.push({f:o.f,z});
+      else if(fuera&&!hueco&&o.modo!=='resta'&&!o.base&&!/^x/.test(o.id))tr.push({f:o.f,z});
       else if(hueco&&o.modo==='resta'){const s=ops.find(x=>x!==o&&!x.off&&x.modo==='resta'&&/^t/.test(x.id)&&x.f===o.f&&x.caras.some(c=>es(c.outer)));tr.push({f:o.f,z:[z[0],s?s.w0:z[1]]})}}
     // un mismo agujero repartido en extrusiones que se tocan es una sola rosca
     tr.sort((a,b)=>a.z[0]-b.z[0]);const un=[];for(const t of tr){const u=un[un.length-1];if(u&&u.f===t.f&&t.z[0]<=u.z[1]+.01)u.z[1]=Math.max(u.z[1],t.z[1]);else un.push({f:t.f,z:[...t.z]})}

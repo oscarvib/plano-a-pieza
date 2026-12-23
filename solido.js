@@ -70,11 +70,16 @@ function vistas(doc,reg,rep){
   for(const k of nom){const f=M[k];info[k]={sil:reg.siluetas.filter(s=>!s.padre&&dentro(f.b,s.bb)),caras:reg.caras.filter(c=>dentro(f.b,c.bb)),seg:[],hat:doc.ents.filter(e=>e.t==='H'&&dentro(f.b,G.bbox(e)))};
     for(const e of doc.ents){const c=doc.capas[e.la];if(e.t!=='L'||!c||!(c.con||c.lt==='oculta')||!dentro(f.b,G.bbox(e)))continue;info[k].seg.push({a:aM(f,e.p[0]),b:aM(f,e.p[1]),oc:c.lt==='oculta',e})}
     if(!info[k].sil.length)return{error:`En ${NOM[k].toLowerCase()} no hay ningún contorno cerrado. Revisa que las líneas se toquen en las esquinas.`}}
+  /* círculo tangente al contorno por dentro (dos cilindros del mismo diámetro): es un saliente aunque toque el borde */
+  for(const k of nom){const I=info[k];I.caras=I.caras.map(c=>{const r=(c.bb[2]-c.bb[0])/2;if(c.padre||!c.sil||c.outer.length<=40||Math.abs(c.bb[3]-c.bb[1]-2*r)>TOL||Math.abs(c.area/(Math.PI*r*r)-1)>.01)return c;
+      const her=I.caras.filter(x=>x!==c&&x.sil===c.sil&&!x.padre),l=c.sil.outer;if(!her.length)return c;
+      const toca=c.outer.filter(p=>l.some((a,i)=>d(G.cerca({t:'L',p:[a,l[(i+1)%l.length]]},p),p)<1e-3)).length;return toca>c.outer.length*.1?c:{...c,padre:{varios:her},sil:{outer:c.outer,bb:c.bb,padre:{}}}})}
   nom.forEach((k,i)=>ops.push({id:'v-'+k,nom:'Contorno de '+NOM[k].toLowerCase(),vista:k,modo:i?'comun':'union',caras:info[k].sil.map(s=>({outer:s.outer,holes:[]})),f:M[k],w0:0,w1:M[k].wm,base:true}));
   // intervalos de profundidad de una arista situada en coord=c del eje i, a lo largo del eje j
+  const sale=new Map(); // salientes: tramos de profundidad que se ven desde fuera
   const tramos=(k,i,j,c,oc)=>{const o=[];for(const s of info[k].seg)if(s.oc===oc&&Math.abs(s.a[i]-c)<TOL&&Math.abs(s.b[i]-c)<TOL&&Math.abs(s.a[j]-s.b[j])>TOL)o.push([Math.min(s.a[j],s.b[j]),Math.max(s.a[j],s.b[j])]);return junta(o)};
   for(const k of nom){
-    const f=M[k],iu=eje(f.U),iv=eje(f.V),iw=eje(f.W),tope=new Map(),aW=t=>{const a=(t[0]-f.O[iw])*f.W[iw],b=(t[1]-f.O[iw])*f.W[iw];return[Math.min(a,b),Math.max(a,b)]};
+    const f=M[k],iu=eje(f.U),iv=eje(f.V),iw=eje(f.W),tope=new Map(),baja=(c,h)=>{for(const x of c.varios||[c])tope.set(x,Math.max(tope.get(x)??-1,h))},aW=t=>{const a=(t[0]-f.O[iw])*f.W[iw],b=(t[1]-f.O[iw])*f.W[iw];return[Math.min(a,b),Math.max(a,b)]};
     for(const c of info[k].caras){
       if(!c.padre)continue;
       let p=aM(f,[c.bb[0],c.bb[1]]),q=aM(f,[c.bb[2],c.bb[3]]);const busca=oc=>{let r=null;
@@ -96,12 +101,29 @@ function vistas(doc,reg,rep){
         const pt=(()=>{const eu=eje(g.U),ev=eje(g.V),m=[0,0,0];m[x.i]=mc;m[iw]=mw;return[g.b[0]+(m[eu]-g.O[eu])*g.U[eu],g.b[1]+(m[ev]-g.O[ev])*g.V[ev]]})();
         const ray=h.some(e=>e.loops.reduce((s,l)=>s^G.pip(l,pt),0));
         if(h.length&&!ray&&red)vi.forEach((y,n)=>quita(y.t,n?'-'+n:''));
-        else{const[a,b]=aW(vi.reduce((m,y)=>[Math.min(m[0],y.t[0]),Math.max(m[1],y.t[1])],[1/0,-1/0]));tope.set(c,Math.max(tope.get(c)??-1,b));if(a>TOL)tope.set(c.padre,Math.max(tope.get(c.padre)??-1,a));hay=true}
+        else{const z=vi.map(y=>aW(y.t)).sort((x,y)=>y[1]-x[1]),[a,b]=z[0];sale.set(c,z);baja(c,b);if(a>TOL)baja(c.padre,a);hay=true}
       }
       if(!hay&&red&&!c.holes.length){ops.push({id,nom:'Taladro '+que+' pasante',vista:k,modo:'resta',caras:luz,f,w0:0,w1:f.wm,dudosa:true});if(!doc.ents.some(e=>e.t==='C'&&e.prof>0&&Math.abs(e.r*2-(c.bb[2]-c.bb[0]))<TOL&&d(e.c,[(c.bb[0]+c.bb[2])/2,(c.bb[1]+c.bb[3])/2])<TOL))avisos.push(`${que} en ${NOM[k].toLowerCase()}: no hay aristas que digan la profundidad, lo tomo como pasante. Si es ciego, haz clic en el círculo y pon «Prof. taladro».`)}
     }
     let n=0;for(const[c,h]of tope)if(h<f.wm-TOL){ops.push({id:'t'+k[1]+':'+c.bb.map(x=>x.toFixed(1)).join(','),nom:`Rebaje a ${G.num(h)}`,vista:k,modo:'resta',caras:[{outer:c.outer,holes:c.holes}],f,w0:h,w1:f.wm});n++}
   }
+  /* Encuentros (un cilindro que sale de otro): la zona del cuello en una vista no recorre toda la pieza. Se quita de ese contorno
+     y el saliente se añade entero, desde el centro del cuerpo hasta su extremo, para que la intersección salga exacta. */
+  const quitar=new Map(),pon=new Map();
+  for(const k of nom){const f=M[k],iu=eje(f.U),iv=eje(f.V);
+    for(const c of info[k].caras){const her=info[k].caras.filter(x=>x!==c&&x.sil===c.sil&&!x.padre);if(c.padre||!her.length)continue;const p=aM(f,[c.bb[0],c.bb[1]]),q=aM(f,[c.bb[2],c.bb[3]]);
+      for(const o of nom){if(o===k)continue;const g=M[o],i=[eje(g.U),eje(g.V)].includes(iu)?iu:iv,otro=i===iu?iv:iu,iw=eje(g.W),lo=Math.min(p[i],q[i]),hi=Math.max(p[i],q[i]),W=x=>(x-g.O[iw])*g.W[iw],w=[W(p[otro]),W(q[otro])].sort((a,b)=>a-b);
+        const N=info[o].caras.filter(x=>{if(!x.padre||!sale.has(x))return false;const a=aM(g,[x.sil.bb[0],x.sil.bb[1]])[i],b=aM(g,[x.sil.bb[2],x.sil.bb[3]])[i],z=sale.get(x);
+          return Math.abs(Math.min(a,b)-lo)<TOL&&Math.abs(Math.max(a,b)-hi)<TOL&&(z.some(t=>Math.abs(t[1]-w[1])<TOL&&t[0]>w[0]-TOL)||z.some(t=>Math.abs(t[0]-w[0])<TOL&&t[1]<w[1]+TOL))});
+        if(!N.length)continue;
+        const en=(b,n)=>b[0]>=n.sil.bb[0]-TOL&&b[1]>=n.sil.bb[1]-TOL&&b[2]<=n.sil.bb[2]+TOL&&b[3]<=n.sil.bb[3]+TOL,borde=v=>Math.abs(v)<TOL||Math.abs(v-M.dim[i])<TOL;
+        if(info[o].seg.some(s=>!s.oc&&[lo,hi].some(v=>!borde(v)&&Math.abs(s.a[i]-v)<TOL&&Math.abs(s.b[i]-v)<TOL)&&!N.some(n=>en(G.bbox(s.e),n))))continue; // hay una arista que lo prolonga: es un nervio de verdad
+        const resto=her.filter(x=>!(quitar.get(k)||[]).includes(x));if(!resto.length)continue;const bb=G.caja(resto.flatMap(x=>x.outer)),r0=aM(f,[bb[0],bb[1]]),r1=aM(f,[bb[2],bb[3]]),m=W((r0[otro]+r1[otro])/2);
+        quitar.set(k,[...(quitar.get(k)||[]),c]);for(const n of N){const y=pon.get(n)||{o,w:[m,m]};y.w=[Math.min(y.w[0],w[0]<m&&w[1]<=m+TOL?w[0]:m),Math.max(y.w[1],w[1]>m?w[1]:m)];pon.set(n,y)}break}}}
+  for(const[k,l]of quitar)ops.find(o=>o.id==='v-'+k).caras=info[k].caras.filter(x=>!x.padre&&!l.includes(x)).map(x=>({outer:x.outer,holes:[]}));
+  /* un rebaje que ya no quita nada, porque el cuerpo sin el cuello no llega a esa altura, no se ejecuta */
+  for(const y of ops)if(/^t/.test(y.id)){const g=M[y.vista],iw=eje(g.W);for(const k of quitar.keys()){const f=M[k];if(![eje(f.U),eje(f.V)].includes(iw))continue;const h=Math.max(...ops.find(o=>o.id==='v-'+k).caras.flatMap(c=>c.outer).map(p=>(aM(f,p)[iw]-g.O[iw])*g.W[iw]));if(h<=y.w0+TOL)y.nulo=true}}
+  let nb=ops.filter(o=>o.base).length;for(const[n,y]of pon){const b=n.sil.bb,r=n.sil.outer.length>40&&Math.abs(b[2]-b[0]-b[3]+b[1])<TOL;ops.splice(nb++,0,{id:'x'+y.o[1]+':'+b.map(x=>x.toFixed(1)).join(','),nom:r?`Cilindro Ø${G.num(b[2]-b[0])}`:`Saliente ${G.num(b[2]-b[0])}×${G.num(b[3]-b[1])}`,vista:y.o,modo:'union',caras:[{outer:n.sil.outer,holes:[]}],f:M[y.o],w0:y.w[0],w1:y.w[1]})}
   return{v,M,ops,avisos,fij:bu.fij};
 }
 
@@ -114,7 +136,7 @@ function solido(MF,ops,orig){
   const mat=f=>[...f.U,0,...f.V,0,...f.W,0,...[0,1,2].map(i=>f.O[i]-f.b[0]*f.U[i]-f.b[1]*f.V[i]),1];
   try{
     for(const o of ops){
-      if(o.off||!o.caras.length)continue;let m;
+      if(o.off||o.nulo||!o.caras.length)continue;let m;
       const f=o.f||MARCO;
       if(o.eje){
         const[p,q]=o.eje,t=G.uni(G.sub(q,p));let n=[-t[1],t[0]],lado=0;
