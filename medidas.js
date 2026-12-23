@@ -107,7 +107,7 @@ Medidas.cambia=(doc0,id,val)=>{
   const cruces=new Map();for(const e of doc.ents)if(e.t==='L'&&esEje(e)){const c=doc.ents.find(x=>x.t==='C'&&con(x)&&gr.get(x)===gr.get(e)&&G.dist(x.c,G.punto(e,.5))<T);if(c)cruces.set(e,c)}
   const mal=[],lon=new Map(doc.ents.filter(e=>e.t==='L'&&con(e)).map(e=>[e,G.sub(e.p[1],e.p[0])]));const c0=new Map(doc.ents.filter(e=>e.c).map(e=>[e,[...e.c]]));
   for(const e of doc.ents){const g=gr.get(e);if(e.t==='L'&&!cruces.has(e)){const k=esEje(e)?[0,1].map(a=>Math.abs(e.p[0][a]-e.p[1][a])<T?'e':''):null;e.p=e.p.map(p=>mv(g,p,k))}else if(e.t==='C'||e.t==='A'){e.c=mv(g,e.c);if(dr.has(e))e.r=cl(e.r+dr.get(e));else if(e.t==='C'&&esEje(e))0}
-    else if(e.t==='T')e.p=e.p.map(p=>mv(g,p));
+    else if(e.t==='T'||e.t==='B')e.p=e.p.map(p=>mv(g,p));
     else if(e.t==='D'){if(e.k==='dia'||e.k==='rad'){const r0=G.dist(e.p[0],e.p[1]),u=G.uni(G.sub(e.p[1],e.p[0])),k=[...dr.keys()].find(x=>x!==e&&G.dist(c0.get(x),e.p[0])<T&&Math.abs(x.r-dr.get(x)-r0)<2*T||G.dist(c0.get(x),e.p[0])<T&&Math.abs(x.r-r0)<T),n=mv(g,e.p[0]),d=G.sub(n,e.p[0]);e._r=k?dr.get(k):0;const r=r0+e._r;delete e._r;e.p=[n,G.add(n,u,r),G.add(G.add(e.p[2],d),u,r-r0)]}else e.p=e.p.map(p=>mv(g,p))}}
   for(const[e,c]of cruces){const d=G.sub(c.c,c0.get(c)),u=G.uni(G.sub(e.p[1],e.p[0])),k=dr.get(c)||0;e.p=[G.add(G.add(e.p[0],d),u,-k),G.add(G.add(e.p[1],d),u,k)]}
   for(const[e,u]of lon){const v=G.sub(e.p[1],e.p[0]);if(u[0]*v[0]+u[1]*v[1]<=1e-6&&Math.hypot(...u)>1e-4)mal.push(e)}

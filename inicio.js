@@ -7,6 +7,7 @@ $('mArchivo').append(...[...Fich.menu,['Teclas y órdenes (F1)',()=>$('ayuda').s
 $('mEjemplos').append(...[['soporte','Soporte con cubo (tres vistas)'],['eje','Eje escalonado (revolución)'],['brida','Brida de 6 taladros (extrusión)'],['tornillo','Tornillo y placa con roscas']].map(([k,t])=>h('button',{onclick:()=>{cierraMenus();cargar(EJ[k]());V3.dir='iso'}},t)));
 addEventListener('pointerdown',e=>{if(!e.target.closest('header details'))cierraMenus()},true);
 $('fich').onchange=e=>{const f=e.target.files[0];if(f)Fich.abre(f);e.target.value=''};
+$('fichB').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)Bloq.carga(f)};
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)Fich.abre(f)});
 $('bDes').onclick=deshacer;$('bReh').onclick=rehacer;$('bEnc').onclick=()=>{encuadra();V3.vista(V3.dir||'iso')};$('bPanel').onclick=()=>{$('panel').hidden=!$('panel').hidden};
 $('bCerrar').onclick=()=>$('ayuda').close();
@@ -24,7 +25,7 @@ addEventListener('keydown',e=>{
   const f={F3:'ref',F8:'orto',F9:'rej'}[e.key];if(f){e.preventDefault();return conm(f)}
   if(en)return;const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),vacio=!$('cmd').value;
   if(c&&k==='z'){e.preventDefault();return e.shiftKey?rehacer():deshacer()}if(c&&k==='y'){e.preventDefault();return rehacer()}
-  if(c&&k==='s'){e.preventDefault();return Fich.menu[2][1]()}if(c&&k==='a'&&vacio){e.preventDefault();libres().forEach(x=>App.sel.add(x.id));return selCambia()}
+  if(c&&k==='s'){e.preventDefault();return Fich.menu.find(m=>m[0].startsWith('Guardar'))[1]()}if(c&&k==='a'&&vacio){e.preventDefault();libres().forEach(x=>App.sel.add(x.id));return selCambia()}
   if(e.key==='Delete'&&vacio&&!Cmd.g){e.preventDefault();return borraSel()}
   if(!c&&!e.altKey&&e.target!==$('cmd')&&e.key.length===1&&e.target.tagName!=='BUTTON')$('cmd').focus({preventScroll:true});
 });

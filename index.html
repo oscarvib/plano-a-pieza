@@ -90,9 +90,10 @@ dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-varian
 <div id="b3"><button data-c="iso">Isométrica</button><button data-c="fr">Frente</button><button data-c="pl">Planta</button><button data-c="pe">Perfil</button><select id="corte" aria-label="Corte"><option value="">Sin corte</option><option value="0">Corte en X</option><option value="1">Corte en Y</option><option value="2">Corte en Z</option><option value="q">Sin un cuarto</option></select><input id="corteV" type="range" min="1" max="99" value="50" hidden aria-label="Posición del corte"></div><div id="i3"></div></div>
 </div>
 <aside id="panel">
+<section id="sProp"><h2>Selección</h2><div class="cu" id="pProp"></div></section>
 <section><h2>Levantar a 3D</h2><div class="cu" id="p3"></div></section>
 <section><h2>Cortes y ocultas</h2><div class="cu" id="pCorte"></div></section>
-<section id="sProp"><h2>Selección</h2><div class="cu" id="pProp"></div></section>
+<section><h2>Bloques</h2><div class="cu" id="pBloq"></div></section>
 <section><h2>Capas</h2><div id="pCapas" style="padding:0 6px"></div></section>
 <section><h2>Hoja y cajetín</h2><div class="cu" id="pHoja"></div></section>
 <section><h2>Masa e inercia</h2><div class="cu" id="pMasa"></div></section>
@@ -118,6 +119,7 @@ dialog h2{font:600 20px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 10px}dia
 <div id="aviso" role="status" hidden></div>
 <dialog id="ayuda"><h2>Teclas y órdenes</h2><div style="max-height:62vh;overflow:auto"><table id="tAyuda"></table></div><p><button class="bt pr" id="bCerrar">Cerrar</button></p></dialog>
 <input type="file" id="fich" accept=".json,.dxf,.txt" hidden>
+<input type="file" id="fichB" accept=".json,.dxf,.txt" multiple hidden>
 <script src="three.min.js"></script>
 <script src="manifold.js"></script>
 <script src="geo.js"></script>
@@ -129,6 +131,7 @@ dialog h2{font:600 20px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 10px}dia
 <script src="corte.js"></script>
 <script src="app.js"></script>
 <script src="ordenes.js"></script>
+<script src="bloques.js"></script>
 <script src="vista3d.js"></script>
 <script src="paso.js"></script>
 <script src="ficheros.js"></script>

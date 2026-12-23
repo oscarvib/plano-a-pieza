@@ -24,6 +24,7 @@ function xform(e,f,{k=1,esp=false,rot=0,eje=0}={}){
   if(e.c)e.c=f(e.c);
   if(e.r)e.r*=Math.abs(k);
   if(e.t==='A'){let a=e.a0,b=e.a1;if(esp){e.a0=nz(2*eje-b);e.a1=nz(2*eje-a)}else{e.a0=nz(a+rot);e.a1=nz(b+rot)}}
+  if(e.t==='B'){e.k=(e.k||1)*Math.abs(k);if(esp){e.esp=!e.esp;e.rot=nz(2*eje-(e.rot||0))}else e.rot=nz((e.rot||0)+rot)}
   if(e.t==='T'){e.h*=Math.abs(k);if(!esp)e.rot=(e.rot||0)+rot}
   if(e.t==='H')e.loops=e.loops.map(l=>l.map(f));
   if(e.t==='D'&&(e.k==='h'||e.k==='v')&&Math.abs(Math.sin(rot))>.999)e.k=e.k==='h'?'v':'h';
@@ -67,7 +68,15 @@ function cerca(e,p){ // punto más cercano
 const pip=(l,p)=>{let c=false;for(let i=0,j=l.length-1;i<l.length;j=i++){const a=l[i],b=l[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
 const area=l=>{let s=0;for(let i=0,j=l.length-1;i<l.length;j=i++)s+=l[j][0]*l[i][1]-l[i][0]*l[j][1];return s/2};
 const caja=pts=>{let a=[1/0,1/0,-1/0,-1/0];for(const p of pts){a[0]=Math.min(a[0],p[0]);a[1]=Math.min(a[1],p[1]);a[2]=Math.max(a[2],p[0]);a[3]=Math.max(a[3],p[1])}return a};
+/* bloques: de coordenadas del bloque a las del dibujo, y entidades sueltas que lo forman */
+const deBloque=(e,q)=>{const k=e.k||1,x=q[0]*k,y=(e.esp?-q[1]:q[1])*k,c=Math.cos(e.rot||0),s=Math.sin(e.rot||0);return[e.p[0][0]+x*c-y*s,e.p[0][1]+x*s+y*c]};
+const aBloque=(e,p)=>{const k=e.k||1,c=Math.cos(e.rot||0),s=Math.sin(e.rot||0),x=p[0]-e.p[0][0],y=p[1]-e.p[0][1],u=(x*c+y*s)/k,v=(-x*s+y*c)/k;return[u,e.esp?-v:v]};
+function abre(e,defs,uno,n=0){const d=(defs||(G.defs&&G.defs())||{})[e.b];if(!d||n>8)return[];const o=[],k=e.k||1;
+  d.ents.forEach((x,i)=>{let y=x;if(e.esp)y=xform(y,p=>[p[0],-p[1]],{esp:true,eje:0});if(k!==1)y=xform(y,p=>[p[0]*k,p[1]*k],{k});if(e.rot)y=girar(y,[0,0],e.rot);y=mover(y,e.p[0]);
+    if(k!==1){if(y.g)y.g*=k;if(y.ros){y.ros={...y.ros,p:y.ros.p*k};for(const z of['d','len','prof'])if(y.ros[z])y.ros[z]*=k}if(y.prof)y.prof*=k}
+    y.id=e.id+'#'+i;y.de=e.de||e.id;if(!e.con)y.suelto=true;if(y.t==='B'){y.con=e.con;if(!uno){o.push(...abre(y,defs,false,n+1));return}}o.push(y)});return o}
 function bbox(e){
+  if(e.t==='B'){const c=abre(e).map(bbox).filter(b=>b.every(isFinite));return c.length?caja(c.flatMap(b=>[[b[0],b[1]],[b[2],b[3]]])):caja(e.p)}
   if(e.t==='C')return[e.c[0]-e.r,e.c[1]-e.r,e.c[0]+e.r,e.c[1]+e.r];
   if(e.t==='A'){const q=[...ends(e)];for(let i=0;i<4;i++)if(inArc(e,i*Math.PI/2))q.push(pol(e.c,e.r,i*Math.PI/2));return caja(q)}
   if(e.t==='H')return caja(e.loops.flat());
@@ -145,6 +154,7 @@ function rayado(e){
   return o;
 }
 function prims(e,esc=1){ // esc = mm de modelo por mm de papel
+  if(e.t==='B')return abre(e).flatMap(x=>prims(x,esc));
   if(e.t==='L')return[{k:'l',pts:e.p}];
   if(e.t==='C')return[{k:'a',c:e.c,r:e.r,a0:0,a1:TAU}];
   if(e.t==='A')return[{k:'a',c:e.c,r:e.r,a0:e.a0,a1:e.a0+span(e)}];
@@ -178,6 +188,7 @@ function prims(e,esc=1){ // esc = mm de modelo por mm de papel
   return o;
 }
 function dAEnt(e,p,esc){ // distancia de un punto a la entidad pintada
+  if(e.t==='B')return Math.min(1/0,...abre(e).map(x=>dAEnt(x,p,esc)));
   if(e.t==='L'||e.t==='C'||e.t==='A')return dist(cerca(e,p),p);
   if(e.t==='T'){const b=bbox(e);return p[0]>b[0]&&p[0]<b[2]&&p[1]>b[1]&&p[1]<b[3]?0:1/0}
   if(e.t==='H'){let m=1/0;for(const l of e.loops)for(let i=0,j=l.length-1;i<l.length;j=i++)m=Math.min(m,dist(cerca({t:'L',p:[l[j],l[i]]},p),p));for(const q of prims(e))m=Math.min(m,dist(cerca({t:'L',p:q.pts},p),p));return m}
@@ -210,6 +221,6 @@ function alargar(e,p,otros){
 }
 function desfase(e,d,p){const n=clone(e);delete n.id;delete n.ros;delete n.prof;if(e.t==='L'){const u=uni(sub(e.p[1],e.p[0])),k=[-u[1],u[0]],s=(p[0]-e.p[0][0])*k[0]+(p[1]-e.p[0][1])*k[1]>=0?d:-d;n.p=e.p.map(q=>add(q,k,s));return n}if(e.t==='C'||e.t==='A'){n.r=e.r+(dist(p,e.c)>e.r?d:-d);return n.r>1e-6?n:null}return null}
 function arco3(a,b,c,la){const d=2*(a[0]*(b[1]-c[1])+b[0]*(c[1]-a[1])+c[0]*(a[1]-b[1]));if(Math.abs(d)<1e-9)return null;const q=p=>p[0]*p[0]+p[1]*p[1],o=[(q(a)*(b[1]-c[1])+q(b)*(c[1]-a[1])+q(c)*(a[1]-b[1]))/d,(q(a)*(c[0]-b[0])+q(b)*(a[0]-c[0])+q(c)*(b[0]-a[0]))/d];let x=ang(o,a),y=ang(o,b),z=ang(o,c);if(nz(y-x)>nz(z-x))[x,z]=[z,x];return A(o,dist(o,a),x,z,la)}
-Object.assign(G,{TAU,nz,dist,add,sub,uni,ang,pol,L,C,A,span,ends,inArc,clone,xform,mover,girar,escalar,simetria,inter,par,punto,trozo,cerca,pip,area,caja,bbox,regiones,enCara,caraEn,semilla,num,textoCota,prims,dAEnt,empalme,chaflan,recortar,alargar,desfase,arco3});
+Object.assign(G,{abre,deBloque,aBloque,TAU,nz,dist,add,sub,uni,ang,pol,L,C,A,span,ends,inArc,clone,xform,mover,girar,escalar,simetria,inter,par,punto,trozo,cerca,pip,area,caja,bbox,regiones,enCara,caraEn,semilla,num,textoCota,prims,dAEnt,empalme,chaflan,recortar,alargar,desfase,arco3});
 }
 if(typeof module!=='undefined')module.exports=G;

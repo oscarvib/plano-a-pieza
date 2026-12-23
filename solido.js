@@ -4,7 +4,9 @@ const S={};
 const TOL=.05, d=G.dist;
 const NOM={planta:'Planta',alzado:'Alzado',perfil:'Perfil'};
 /* doc:{ents,capas}; capa.con=contorno, capa.lt==='oculta' → aristas ocultas */
-const contorno=doc=>doc.ents.filter(e=>'LCA'.includes(e.t)&&doc.capas[e.la]?.con);
+/* los bloques marcados «da contorno» se abren para leer las vistas */
+const abre=doc=>doc.ents.some(e=>e.t==='B'&&e.con)?{...doc,ents:doc.ents.flatMap(e=>e.t==='B'&&e.con&&!doc.capas[e.la]?.off?G.abre(e,doc.bloques):[e])}:doc;
+const contorno=doc=>abre(doc).ents.filter(e=>'LCA'.includes(e.t)&&doc.capas[e.la]?.con);
 const junta=(v)=>{v.sort((a,b)=>a[0]-b[0]);const o=[];for(const i of v){const u=o[o.length-1];if(u&&i[0]<=u[1]+TOL)u[1]=Math.max(u[1],i[1]);else o.push([...i])}return o};
 const cruza=(a,b)=>{const o=[];for(const x of a)for(const y of b){const l=Math.max(x[0],y[0]),h=Math.min(x[1],y[1]);if(h-l>TOL)o.push([l,h])}return o};
 
@@ -179,6 +181,6 @@ function masas({v,t},ro){
   c=c.map(x=>x/V);const m=V*1e-9*ro,Q=(n,x,y)=>(q[n]-V*c[x]*c[y])*1e-15*ro,xx=Q(0,0,0),yy=Q(1,1,1),zz=Q(2,2,2);
   return{V,S:s,m,c,I:[yy+zz,xx+zz,xx+yy],P:[-Q(3,0,1),-Q(4,1,2),-Q(5,0,2)]};
 }
-Object.assign(S,{caras3D,fija,designa,ROL,marcos,alturas,MARCO,contorno,detectar,vistas,solido,malla,masas,NOM});
+Object.assign(S,{abre,caras3D,fija,designa,ROL,marcos,alturas,MARCO,contorno,detectar,vistas,solido,malla,masas,NOM});
 }
 if(typeof module!=='undefined')module.exports=S;

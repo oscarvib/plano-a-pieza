@@ -11,12 +11,12 @@ V3.inicia=async()=>{
   V3.pide(true)};
 V3.tam=()=>{if(!ren)return;const w=$('w3').clientWidth,q=$('w3').clientHeight;if(!w||!q)return;ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.setSize(w,q,false);const a=w/q,s=cam.alto||rad*1.3;cam.left=-s*a;cam.right=s*a;cam.top=s;cam.bottom=-s;cam.updateProjectionMatrix();redraw()};
 V3.pide=ya=>{clearTimeout(t);t=setTimeout(()=>V3.haz(),ya?0:120)};
-V3.ops=()=>{const d=App.doc,reg=regs();let ops=[],res={avisos:[]};
-  if(d.modo==='vistas'){res=S.vistas(d,reg);if(res.error){if(!d.ops.length)return res;res.avisos=[res.error]}else ops=res.ops.map(o=>({...o,...(d.ovr[o.id]||{}),auto:true}))}
+V3.ops=()=>{const d=App.doc,dx=S.abre(d),reg=regs();let ops=[],res={avisos:[]};
+  if(d.modo==='vistas'){res=S.vistas(dx,reg);if(res.error){if(!d.ops.length)return res;res.avisos=[res.error]}else ops=res.ops.map(o=>({...o,...(d.ovr[o.id]||{}),auto:true}))}
   for(const o of d.ops){const q=o.sem.map(s=>G.caraEn(reg,s)),caras=[...new Set(q.filter(Boolean))];let f=null;if(res.M&&caras.length)for(const k of['planta','alzado','perfil']){const g=res.M[k];if(g&&caras.every(c=>c.bb[0]>=g.b[0]-.05&&c.bb[1]>=g.b[1]-.05&&c.bb[2]<=g.b[2]+.05&&c.bb[3]<=g.b[3]+.05))f=g}
     ops.push({...o,caras,f,perdida:!caras.length})}
-  const tl=Taladro.aplica(d,ops);ops=tl.ops;if(tl.avisos.length)res.avisos=[...(res.avisos||[]),...tl.avisos];
-  const q=Rosca.ops(d,ops,res.M,tl.mapa);if(q.ops.length||q.avisos.length){ops=[...ops,...q.ops.map(o=>({...o,...(d.ovr[o.id]||{})}))];res.avisos=[...(res.avisos||[]),...q.avisos]}
+  const tl=Taladro.aplica(dx,ops);ops=tl.ops;if(tl.avisos.length)res.avisos=[...(res.avisos||[]),...tl.avisos];
+  const q=Rosca.ops(dx,ops,res.M,tl.mapa);if(q.ops.length||q.avisos.length){ops=[...ops,...q.ops.map(o=>({...o,...(d.ovr[o.id]||{})}))];res.avisos=[...(res.avisos||[]),...q.avisos]}
   res.lista=ops;return res};
 V3.haz=()=>{
   const r=V3.ops();App.res3=r;App.vis=r.v||null;let s=null,liso=null; // liso: el sólido sin hélices, para dibujar solo las aristas de la pieza

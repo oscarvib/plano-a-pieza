@@ -5,7 +5,7 @@ const App={doc:null,sel:new Set(),rev:0,v:{x:0,y:0,z:2},ref:true,orto:false,rej:
 const FMT={A4:[210,297],A4H:[297,210],A3:[420,297],A2:[594,420],A1:[841,594]};
 const LT={cont:[],oculta:[3,1.5],eje:[8,1.5,1,1.5]};
 const capasBase=()=>({cont:{n:'Contorno',col:'tinta',lt:'cont',g:.5,con:true},oculta:{n:'Oculta',col:'#1c62c9',lt:'oculta',g:.25},eje:{n:'Ejes',col:'#d2232a',lt:'eje',g:.18},cota:{n:'Cotas',col:'#0a7d55',lt:'cont',g:.18},rosca:{n:'Roscas',col:'tinta',lt:'cont',g:.18},ray:{n:'Rayado',col:'#7a6a4f',lt:'cont',g:.13},texto:{n:'Texto',col:'tinta',lt:'cont',g:.25},aux:{n:'Auxiliar',col:'#a13fc0',lt:'cont',g:.13}});
-const docNuevo=()=>({v:1,ents:[],capas:capasBase(),hoja:{fmt:'A3',esc:1,x:-40,y:-40,ver:true,caj:{titulo:'Sin título',num:'',material:'',autor:'',fecha:'',tol:'ISO 2768-m'}},ops:[],ovr:{},modo:'vistas',diedro:1,ro:7850,cotaH:3.5});
+const docNuevo=()=>({v:1,ents:[],capas:capasBase(),hoja:{fmt:'A3',esc:1,x:-40,y:-40,ver:true,caj:{titulo:'Sin título',num:'',material:'',autor:'',fecha:'',tol:'ISO 2768-m'}},ops:[],ovr:{},bloques:{},modo:'vistas',diedro:1,ro:7850,cotaH:3.5});
 const nuevoId=(()=>{let n=Date.now()%1e7;return()=>'e'+(n++).toString(36)})();
 const esc=()=>1/(App.doc.hoja.esc||1);
 
@@ -21,10 +21,14 @@ const mete=(...es)=>{for(const e of es){e.id=nuevoId();if(!e.la)e.la=App.capa;if
 const cambia=(e,n)=>{const i=App.doc.ents.findIndex(x=>x.id===e.id);if(i>=0)App.doc.ents.splice(i,1,...[].concat(n).map((x,k)=>({...x,id:k?nuevoId():e.id})))};
 const visibles=()=>App.doc.ents.filter(e=>!App.doc.capas[e.la].off);
 let dv={};
-const derivadas=()=>{const l=App.res3&&App.res3.lista;if(dv.rev!==App.rev||dv.l!==l||dv.p!==App.proy){let v=[],c=null;let z={M:null,vis:{},sinOc:{}};try{z=Corte.activas();c=Rosca.cortes(App.doc,regs(),l);for(const k in z.vis){const t=App.doc.cortes[k].tipo;if(t==='total'||t==='medio')for(const i of Rosca.enPlano(App.doc,z.M,k,Corte.plano(z.M,k,App.doc.cortes[k]).pos))c.cortes.add(i+'|'+k)}v=Rosca.enVistas(App.doc,regs(),l,c);v=v.concat(c.lineas.filter(a=>!v.some(b=>b.aris&&G.dist(a.p[0],b.p[0])<.01&&G.dist(a.p[1],b.p[1])<.01)),Rosca.ocultas(App.doc,regs(),l,c));const dc=Corte.dibuja(z);v=v.filter(e=>!Corte.oculta(e,z)).concat(dc)}catch(e){console.error(e)}dv={rev:App.rev,l,v,c,z,p:App.proy}}return[...visibles().flatMap(e=>e.ros&&!(e.t==='L'&&tapada(e))?Rosca.simbolo(e,App.doc):[]),...dv.v.filter(e=>!App.doc.capas[e.la].off)]};
+G.defs=()=>App.doc?App.doc.bloques:{};
+/* visibles con los bloques abiertos: para enganchar, recortar y pintar */
+const abiertas=e=>e.t==='B'?G.abre(e).filter(x=>App.doc.capas[x.la]&&!App.doc.capas[x.la].off):[e];
+const sueltas=()=>visibles().flatMap(abiertas);
+const derivadas=()=>{const l=App.res3&&App.res3.lista;if(dv.rev!==App.rev||dv.l!==l||dv.p!==App.proy){let v=[],c=null;let z={M:null,vis:{},sinOc:{}};const dx=S.abre(App.doc);try{z=Corte.activas();c=Rosca.cortes(dx,regs(),l);for(const k in z.vis){const t=App.doc.cortes[k].tipo;if(t==='total'||t==='medio')for(const i of Rosca.enPlano(dx,z.M,k,Corte.plano(z.M,k,App.doc.cortes[k]).pos))c.cortes.add(i+'|'+k)}v=Rosca.enVistas(dx,regs(),l,c);v=v.concat(c.lineas.filter(a=>!v.some(b=>b.aris&&G.dist(a.p[0],b.p[0])<.01&&G.dist(a.p[1],b.p[1])<.01)),Rosca.ocultas(dx,regs(),l,c));const dc=Corte.dibuja(z);v=v.filter(e=>!Corte.oculta(e,z)).concat(dc)}catch(e){console.error(e)}dv={rev:App.rev,l,v,c,z,p:App.proy}}return[...sueltas().flatMap(e=>e.ros&&!(e.t==='L'&&tapada(e))?Rosca.simbolo(e,App.doc):[]),...dv.v.filter(e=>!App.doc.capas[e.la].off)]};
 /* lo que se pinta y exporta: rayados con sus huecos y aristas cortadas en línea llena */
-const tapada=e=>!!dv.z&&Corte.oculta(e,dv.z); // líneas que una vista en corte sustituye
-const pintables=(l=visibles())=>{const d=derivadas(),c=dv.c;l=l.filter(e=>!tapada(e));return[...(c?l.map(e=>e.t==='H'&&c.quita.has(e.id)?{...e,quita:c.quita.get(e.id)}:c.llenas.has(e.id)?{...e,la:'cont'}:e):l),...d]};
+const tapada=e=>!!dv.z&&e.t!=='B'&&!e.suelto&&Corte.oculta(e,dv.z); // líneas que una vista en corte sustituye
+const pintables=(l=visibles())=>{const d=derivadas(),c=dv.c;l=l.flatMap(abiertas).filter(e=>!tapada(e));return[...(c?l.map(e=>e.t==='H'&&c.quita.has(e.id)?{...e,quita:c.quita.get(e.id)}:c.llenas.has(e.id)?{...e,la:'cont'}:e):l),...d]};
 const libres=()=>visibles().filter(e=>!App.doc.capas[e.la].blq);
 const regs=()=>App.reg||(App.reg=G.regiones(S.contorno(App.doc)));
 /* las cotas siguen a la geometría que acotan */
@@ -33,7 +37,7 @@ function asocia(pares,fuera){for(const d of App.doc.ents){if(d.t!=='D'||fuera.ha
   const A=claves(a),B=claves(b);const n=d.k==='ang'?3:2;let mov=0,dl=[0,0];for(let i=0;i<n;i++){const j=A.findIndex(q=>G.dist(q,d.p[i])<1e-3);if(j>=0&&!(d._m||[])[i]){dl=G.sub(B[j],A[j]);d.p[i]=[...B[j]];(d._m??=[])[i]=1;mov++}}
   if(mov===n)d.p[n]=G.add(d.p[n],dl)}}
   for(const d of App.doc.ents)delete d._m}
-const claves=e=>e.t==='L'?[...e.p,G.punto(e,.5)]:e.t==='C'?[e.c,...[0,1,2,3].map(i=>G.pol(e.c,e.r,i*Math.PI/2))]:e.t==='A'?[...G.ends(e),e.c,G.punto(e,.5)]:e.p?[...e.p]:[];
+const claves=e=>e.t==='L'?[...e.p,G.punto(e,.5)]:e.t==='C'?[e.c,...[0,1,2,3].map(i=>G.pol(e.c,e.r,i*Math.PI/2))]:e.t==='A'?[...G.ends(e),e.c,G.punto(e,.5)]:e.t==='B'?[...e.p,...G.abre(e).filter(x=>'LCA'.includes(x.t)).flatMap(claves)]:e.p?[...e.p]:[];
 
 /* ---- lienzo ---- */
 const cv=$('c2'),cx=cv.getContext('2d');let W=1,H=1,dpr=1;
@@ -64,7 +68,7 @@ function pintaYa(){
   if(App.resal.length){cx.fillStyle=tema.az;cx.globalAlpha=.25;for(const f of App.resal){cx.beginPath();for(const l of[f.outer,...f.holes]){l.forEach((p,i)=>{const s=aP(p);i?cx.lineTo(...s):cx.moveTo(...s)});cx.closePath()}cx.fill('evenodd')}cx.globalAlpha=1}
   const b0=aM(0,H),b1=aM(W,0);
   for(const e of pintables()){const b=G.bbox(e);if(e.t!=='D'&&(b[2]<b0[0]||b[0]>b1[0]||b[3]<b0[1]||b[1]>b1[1]))continue;const ca=App.doc.capas[e.la];estilo(cx,e.gr?{...ca,g:e.gr,con:true}:ca,z);if(ca.blq)cx.globalAlpha=.5;const ps=G.prims(e,esc());
-    if(App.sel.has(e.id)){cx.save();cx.setLineDash([]);cx.strokeStyle=cx.fillStyle=tema.az;cx.globalAlpha=.35;cx.lineWidth+=5;trazaPrims(cx,ps.filter(q=>q.k!=='t'),z,aP);cx.restore()}
+    if(App.sel.has(e.de||e.id)){cx.save();cx.setLineDash([]);cx.strokeStyle=cx.fillStyle=tema.az;cx.globalAlpha=.35;cx.lineWidth+=5;trazaPrims(cx,ps.filter(q=>q.k!=='t'),z,aP);cx.restore()}
     trazaPrims(cx,ps,z,aP);cx.globalAlpha=1}
   cx.setLineDash([]);
   if(App.vis&&App.doc.modo==='vistas'){cx.font='13px Inter,sans-serif';cx.textAlign='left';for(const k of['alzado','planta','perfil']){const b=App.vis[k];if(!b)continue;const p=aP([b[0],b[3]]),q=aP([b[2],b[1]]);cx.strokeStyle=cx.fillStyle=tema.az;cx.globalAlpha=.55;cx.lineWidth=1;cx.strokeRect(p[0]-6,p[1]-6,q[0]-p[0]+12,q[1]-p[1]+12);cx.globalAlpha=1;cx.fillText(S.NOM[k],p[0]-6,p[1]-11)}}
@@ -81,24 +85,26 @@ function pintaYa(){
 function encuadra(){let b=null;for(const e of visibles()){const c=G.caja(G.prims(e,esc()).flatMap(q=>q.k==='a'?[[q.c[0]-q.r,q.c[1]-q.r],[q.c[0]+q.r,q.c[1]+q.r]]:q.pts||[q.p]));b=b?[Math.min(b[0],c[0]),Math.min(b[1],c[1]),Math.max(b[2],c[2]),Math.max(b[3],c[3])]:c}
   if(App.doc.hoja.ver){const s=App.doc.hoja,k=esc(),[w,al]=FMT[s.fmt],c=[s.x,s.y,s.x+w*k,s.y+al*k];b=b?[Math.min(b[0],c[0]),Math.min(b[1],c[1]),Math.max(b[2],c[2]),Math.max(b[3],c[3])]:c}
   if(!b||!isFinite(b[0]))b=[0,0,200,150];const w=Math.max(b[2]-b[0],1),q=Math.max(b[3]-b[1],1);App.v.z=Math.min(W/w,H/q)*.94;App.v.x=(b[0]+b[2])/2-W/2/App.v.z;App.v.y=(b[1]+b[3])/2-H/2/App.v.z;pinta()}
-const pinzas=e=>e.t==='D'?e.p:e.t==='H'?[]:e.t==='L'?[...e.p,G.punto(e,.5)]:e.t==='C'?[e.c,...[0,1,2,3].map(i=>G.pol(e.c,e.r,i*Math.PI/2))]:e.t==='A'?[...G.ends(e),e.c]:e.p;
-function conPinza(e,i,p){const n=G.clone(e);if(e.t==='L'){if(i<2)n.p[i]=p;else return G.mover(e,G.sub(p,G.punto(e,.5)))}else if(e.t==='C'){if(!i)n.c=p;else n.r=Math.max(1e-3,G.dist(e.c,p))}else if(e.t==='A'){if(i===2)n.c=p;else n[i?'a1':'a0']=G.nz(G.ang(e.c,p))}else n.p[i]=p;return n}
+const esquinas=e=>{const b=Bloq.caja(((G.defs()||{})[e.b]||{ents:[]}).ents);return[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]].map(q=>G.deBloque(e,q))};
+const pinzas=e=>e.t==='B'?[e.p[0],...esquinas(e)]:e.t==='D'?e.p:e.t==='H'?[]:e.t==='L'?[...e.p,G.punto(e,.5)]:e.t==='C'?[e.c,...[0,1,2,3].map(i=>G.pol(e.c,e.r,i*Math.PI/2))]:e.t==='A'?[...G.ends(e),e.c]:e.p;
+function conPinza(e,i,p){const n=G.clone(e);if(e.t==='B'){if(!i)n.p=[p];else{const a=G.dist(e.p[0],esquinas(e)[i-1]);if(a>1e-6)n.k=Math.max(1e-4,(e.k||1)*G.dist(e.p[0],p)/a)}}else if(e.t==='L'){if(i<2)n.p[i]=p;else return G.mover(e,G.sub(p,G.punto(e,.5)))}else if(e.t==='C'){if(!i)n.c=p;else n.r=Math.max(1e-3,G.dist(e.c,p))}else if(e.t==='A'){if(i===2)n.c=p;else n[i?'a1':'a0']=G.nz(G.ang(e.c,p))}else n.p[i]=p;return n}
 
 /* ---- referencias a objetos ---- */
 function apunta(sx,sy,base,sinRef){
   const m=aM(sx,sy),t=12/App.v.z;let best=null;App.guias=[];App.snap=null;
   if(App.ref&&!sinRef){
-    const cer=visibles().filter(e=>{if(!'LCA'.includes(e.t))return false;const b=G.bbox(e);return m[0]>b[0]-t&&m[0]<b[2]+t&&m[1]>b[1]-t&&m[1]<b[3]+t}),pr=(p,k,w=1)=>{const d=G.dist(p,m)*w;if(d<t*w&&(!best||d<best.d))best={p,k,d}};
+    const cer=sueltas().filter(e=>{if(!'LCA'.includes(e.t))return false;const b=G.bbox(e);return m[0]>b[0]-t&&m[0]<b[2]+t&&m[1]>b[1]-t&&m[1]<b[3]+t}),pr=(p,k,w=1)=>{const d=G.dist(p,m)*w;if(d<t*w&&(!best||d<best.d))best={p,k,d}};
     const junto=cer.filter(e=>G.dist(G.cerca(e,m),m)<t).slice(0,30);
     for(const e of junto){if(e.t==='L'){pr(e.p[0],'Extremo',.8);pr(e.p[1],'Extremo',.8);pr(G.punto(e,.5),'Medio')}else{if(e.t==='A')for(const p of G.ends(e))pr(p,'Extremo',.8);for(let i=0;i<4;i++)if(G.inArc(e,i*Math.PI/2))pr(G.pol(e.c,e.r,i*Math.PI/2),'Cuadrante',1.1)}
       if(base){if(e.t==='L'){const q=G.punto(e,G.par(e,base));pr(q,'Perpendicular',1.2)}else{const d=G.dist(base,e.c);if(d>e.r+1e-6){const a=G.ang(e.c,base),k=Math.acos(e.r/d);pr(G.pol(e.c,e.r,a+k),'Tangente',1.2);pr(G.pol(e.c,e.r,a-k),'Tangente',1.2)}}}}
     for(let i=0;i<junto.length;i++)for(let j=i+1;j<junto.length;j++)for(const p of G.inter(junto[i],junto[j]))pr(p,'Intersección',.9);
     for(const e of cer)if(e.c)pr(e.c,'Centro',.9);
+    for(const e of visibles())if(e.t==='B')pr(e.p[0],'Inserción',.85);
     if(!best)for(const e of junto)if(e.c&&App.reqCentro)best={p:e.c,k:'Centro',d:0};
   }
   if(best&&!App.pista.some(p=>G.dist(p,best.p)<1e-6)){App.pista.push(best.p);if(App.pista.length>6)App.pista.shift()}
   const u=8/App.v.z,cruce=p=>{ // corte de la proyección con el dibujo, cerca del cursor
-    const g=App.guias[0],o=1-g.ax,a=[...p],b=[...p];a[o]-=1;b[o]+=1;const l=G.L(a,b);let r=null;for(const e of visibles()){if(!'LCA'.includes(e.t)||e.ab)continue;const c=G.bbox(e);if(c[g.ax]>g.v+t||c[g.ax+2]<g.v-t)continue;for(const q of G.inter(l,e,true,false)){const d=Math.abs(q[o]-p[o]);if(d<t&&(!r||d<r.d))r={d,q}}}if(!r)return false;p[o]=r.q[o];App.snap={p:[...p],k:'Intersección'};return true};
+    const g=App.guias[0],o=1-g.ax,a=[...p],b=[...p];a[o]-=1;b[o]+=1;const l=G.L(a,b);let r=null;for(const e of sueltas()){if(!'LCA'.includes(e.t)||e.ab)continue;const c=G.bbox(e);if(c[g.ax]>g.v+t||c[g.ax+2]<g.v-t)continue;for(const q of G.inter(l,e,true,false)){const d=Math.abs(q[o]-p[o]);if(d<t&&(!r||d<r.d))r={d,q}}}if(!r)return false;p[o]=r.q[o];App.snap={p:[...p],k:'Intersección'};return true};
   const cand=proyecciones(base,!App.ref||sinRef);
   if(App.bloq){const g=App.bloq,o=1-g.ax,p=[...m];p[g.ax]=g.v;App.guias=[g];
     if(best){p[o]=best.p[o];App.snap={p:best.p,k:best.k};App.guias.push({ax:o,v:p[o],q:best.p})}
@@ -133,7 +139,7 @@ cv.addEventListener('pointerdown',e=>{
   if(e.button===1){arr={t:'pan',s};return}if(e.button===2)return;
   mueve(s);const r=Cmd.r;
   if(!r){for(const en of App.doc.ents)if(App.sel.has(en.id)&&!App.doc.capas[en.la].blq){const i=pinzas(en).findIndex(p=>G.dist(aP(p),s)<8);if(i>=0){arr={t:'pinza',e:G.clone(en),i,s};return}}}
-  if(!r||r.sel||r.region){const en=r&&r.region?null:toca(...s);if(en&&e.pointerType==='mouse'){Cmd.alterna(en,e.shiftKey);arr={t:'nada'};return}arr={t:'vent',s,en,sh:e.shiftKey};return}
+  if(!r||r.sel||r.region){const en=r&&r.region?null:toca(...s);if(en&&e.pointerType==='mouse'){if(!r&&en.t==='B'&&!e.shiftKey){if(!App.sel.has(en.id)){App.sel.clear();App.sel.add(en.id);selCambia()}arr={t:'lleva',s,m:aM(...s)};return}Cmd.alterna(en,e.shiftKey);arr={t:'nada'};return}arr={t:'vent',s,en,sh:e.shiftKey};return}
   arr={t:'punto',s,toque:e.pointerType!=='mouse'};if(!arr.toque){Cmd.clic(s);arr={t:'nada'}}
 });
 cv.addEventListener('pointermove',e=>{
@@ -142,11 +148,13 @@ cv.addEventListener('pointermove',e=>{
   if(arr&&arr.t==='pan'){App.v.x-=(s[0]-arr.s[0])/App.v.z;App.v.y+=(s[1]-arr.s[1])/App.v.z;arr.s=s;pinta();return}
   if(arr&&arr.t==='vent'){if(G.dist(s,arr.s)>5)App.vent=[arr.s,s]}
   mueve(s);
+  if(arr&&arr.t==='lleva'&&(arr.mv||G.dist(s,arr.s)>4)){arr.mv=1;App.doc=JSON.parse(Hist.ult);const d=G.sub(aM(...s),arr.m),es=App.doc.ents.filter(x=>App.sel.has(x.id)&&!App.doc.capas[x.la].blq),pa=es.map(x=>[x,G.mover(x,d)]);pa.forEach(([a,b])=>cambia(a,b));asocia(pa,App.sel);App.reg=null;pinta()}
   if(arr&&arr.t==='pinza'&&(arr.mv||G.dist(s,arr.s)>3)){arr.mv=1;App.doc=JSON.parse(Hist.ult);const n=conPinza(arr.e,arr.i,App.pt);cambia(arr.e,n);asocia([[arr.e,n]],App.sel);App.reg=null;pinta()}
 });
 const suelta=e=>{
   dedos.delete(e.pointerId);if(pel){if(!dedos.size)pel=null;return}const a=arr;arr=null;if(!a)return;const s=pos(e);
   if(a.t==='punto')return Cmd.clic(s);
+  if(a.t==='lleva'){if(a.mv)guardarHist();return}
   if(a.t==='pinza'){App.bloq=null;if(a.mv)guardarHist();return}
   if(a.t==='vent'){const v=App.vent;App.vent=null;const r=Cmd.r;if(r&&r.region){Cmd.regiones(v?v:[s,s],!!v)}else if(v){const l=enVentana(...v);if(!a.sh&&!r)App.sel.clear();for(const x of l)a.sh&&App.sel.has(x.id)?App.sel.delete(x.id):App.sel.add(x.id);selCambia()}else if(a.en)Cmd.alterna(a.en,a.sh);else if(!r){App.sel.clear();selCambia()}pinta()}
 };
@@ -173,7 +181,7 @@ function panCapas(){const d=App.doc;$('pCapas').replaceChildren(...Object.entrie
     h('button',{className:'bt',onclick:()=>{const k='c'+nuevoId();d.capas[k]={n:'Capa nueva',col:'#1c62c9',lt:'cont',g:.25};App.capa=k;guardarHist()}},'Crear capa'))))}
 function panProp(){const es=App.doc.ents.filter(e=>App.sel.has(e.id)),d=$('pProp');$('sProp').hidden=!es.length;if(!es.length)return;
   const pone=(e,f)=>v=>{const a=G.clone(e);f(v);asocia([[a,e]],new Set())},k=[];
-  const NT={L:'Línea',C:'Círculo',A:'Arco',T:'Texto',D:'Cota',H:'Rayado'};
+  const NT={L:'Línea',C:'Círculo',A:'Arco',T:'Texto',D:'Cota',H:'Rayado',B:'Bloque'};
   k.push(h('p',{className:'nota'},es.length===1?NT[es[0].t]:`${es.length} objetos`),elige('Capa',es.every(e=>e.la===es[0].la)?es[0].la:'',[...(es.every(e=>e.la===es[0].la)?[]:[['','Varias']]),...Object.entries(App.doc.capas).map(([a,c])=>[a,c.n])],v=>{if(v)es.forEach(e=>e.la=v)}));
   if(es.length===1){const e=es[0];
     if(e.t==='L'){const l=G.dist(...e.p),a=G.nz(G.ang(...e.p))*180/Math.PI;k.push(campo('Longitud',l,pone(e,v=>e.p[1]=G.pol(e.p[0],v,a*Math.PI/180))),campo('Ángulo (°)',a,pone(e,v=>e.p[1]=G.pol(e.p[0],l,v*Math.PI/180))));e.p.forEach((p,i)=>['X','Y'].forEach((n,j)=>k.push(campo(n+(i?' final':' inicial'),p[j],pone(e,v=>p[j]=v)))))}
@@ -191,6 +199,10 @@ function panProp(){const es=App.doc.ents.filter(e=>App.sel.has(e.id)),d=$('pProp
       k.push(campo('Texto',e.s||'',v=>e.s=v,{placeholder:'4x <>  H7…',title:'<> se sustituye por la medida'}),campo('Altura (papel)',e.h||3.5,v=>e.h=Math.max(.5,v)))}
     if(e.t==='H'){k.push(campo('Separación',e.g||3,v=>e.g=Math.max(.2,v)),campo('Ángulo (°)',e.an??45,v=>e.an=v));derivadas();const hs=new Map((dv.c&&dv.c.de.get(e.id)||[]).map(x=>[x.id,x]));
       if(hs.size){k.push(h('p',{className:'nota'},'Huecos por los que pasa el corte'));for(const x of hs.values()){const c=App.doc.ents.find(y=>y.id===x.id);k.push(h('label',{style:'grid-template-columns:minmax(0,1fr) 22px'},x.nom+(c&&c.c?` (${G.num(c.c[0])} ; ${G.num(c.c[1])})`:''),h('input',{type:'checkbox',checked:dv.c.si.get(e.id).has(x.id),onchange:z=>{const si=dv.c.si.get(e.id);e.sin=[...hs.keys()].filter(i=>i===x.id?!z.target.checked:!si.has(i));guardarHist()}})))}}}}
+  if(es.length===1&&es[0].t==='B'){const e=es[0],b=App.doc.bloques[e.b]||{n:'?'};k.push(campo('Nombre',b.n,v=>{b.n=v||b.n}),campo('Escala',e.k||1,pone(e,v=>{if(v>0)e.k=v})),campo('Giro (°)',(e.rot||0)*180/Math.PI,pone(e,v=>e.rot=G.nz(v*Math.PI/180))));
+    ['X','Y'].forEach((n,j)=>k.push(campo('Inserción '+n,e.p[0][j],pone(e,v=>e.p[0][j]=v))));
+    k.push(h('label',{},'Da contorno',h('input',{type:'checkbox',checked:!!e.con,title:'Sus líneas cuentan para las vistas, el 3D y el rayado',onchange:x=>{e.con=x.target.checked;guardarHist()}})),
+      h('div',{className:'fila'},h('button',{className:'bt',onclick:()=>Cmd.lanza('mover')},'Mover'),h('button',{className:'bt',title:'Pincha el punto por el que quieres sujetar el bloque',onclick:()=>Cmd.lanza('puntobloque')},'Cambiar punto de inserción'),h('button',{className:'bt',title:'Deshace el bloque en líneas sueltas',onclick:()=>Cmd.lanza('descomponer')},'Descomponer')))}
   k.push(h('button',{className:'bt',onclick:borraSel},'Borrar'));d.replaceChildren(...k)}
 /* cambia el valor de una cota y mueve la geometría */
 function cambiaCota(id,t){const v=valor(String(t).replace(/^[ØøRr]\s*/,''));if(v===null)return aviso('Escribe un número.');let r;try{r=Medidas.cambia(App.doc,id,v)}catch(e){console.error(e);r={error:'No he podido recolocar el dibujo con esa medida.'}}
@@ -210,4 +222,4 @@ function panCorte(){const d=App.doc,M=Corte.marcos(),k=[];if(!M){$('pCorte').rep
         return h('div',{className:'cu',style:'padding:0'},campo({alzado:'Fondo del plano',planta:'Altura del plano',perfil:'Posición en X'}[v],p.pos,x=>{if(!o)return;const g=M[o],P=[...p.P];P[i]=Math.max(0,Math.min(M.dim[i],x));const a=g.U.findIndex(y=>y),b=g.V.findIndex(y=>y);d.cortes={...d.cortes,[v]:{...c,v:o,p:[g.b[0]+(P[a]-g.O[a])*g.U[a],g.b[1]+(P[b]-g.O[b])*g.V[b]]}}}),
           c.tipo==='medio'?elige('Mitad rayada',c.lado||'der',[['der','Derecha'],['izq','Izquierda'],['arr','Arriba'],['aba','Abajo']],x=>{d.cortes={...d.cortes,[v]:{...c,lado:x}}}):null,h('button',{className:'bt',onclick:()=>{mem.cor=v;Cmd.lanza('corte')}},'Señalar en el plano'))})():null))}
   for(const a of App.proy&&App.proy.avisos||[])k.push(h('p',{className:'nota err'},a));$('pCorte').replaceChildren(...k)}
-function paneles(){if(!App.doc.capas[App.capa])App.capa='cont';panCapas();panProp();panHoja();panCorte()}
+function paneles(){if(!App.doc.capas[App.capa])App.capa='cont';panCapas();panProp();panHoja();panCorte();panBloques()}
