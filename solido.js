@@ -78,6 +78,13 @@ function vistas(doc,reg,rep){
       const toca=c.outer.filter(p=>l.some((a,i)=>d(G.cerca({t:'L',p:[a,l[(i+1)%l.length]]},p),p)<1e-3)).length;return toca>c.outer.length*.1?c:{...c,padre:{varios:her},sil:{outer:c.outer,bb:c.bb,padre:{}}}})}
   nom.forEach((k,i)=>ops.push({id:'v-'+k,nom:'Contorno de '+NOM[k].toLowerCase(),vista:k,modo:i?'comun':'union',caras:info[k].sil.map(s=>({outer:s.outer,holes:[]})),f:M[k],w0:0,w1:M[k].wm,base:true}));
   // intervalos de profundidad de una arista situada en coord=c del eje i, a lo largo del eje j
+  /* de dónde a dónde puede haber material en la columna que ocupa un contorno, según las siluetas de las otras vistas */
+  const material=(k,bb)=>{const f=M[k],iu=eje(f.U),iv=eje(f.V),iw=eje(f.W),p=aM(f,[bb[0],bb[1]]),q=aM(f,[bb[2],bb[3]]);let R=[0,f.wm];
+    for(const o of nom){if(o===k)continue;const g=M[o],i=[eje(g.U),eje(g.V)].includes(iu)?iu:iv,lo=Math.min(p[i],q[i])+.01,hi=Math.max(p[i],q[i])-.01;let a=1/0,b=-1/0;
+      for(const s of info[o].sil){const l=s.outer.map(z=>{const m=aM(g,z);return[m[i],(m[iw]-f.O[iw])*f.W[iw]]});l.forEach((x,n)=>{const y=l[(n+1)%l.length];let t0=0,t1=1;const dx=y[0]-x[0];if(Math.abs(dx)<1e-9){if(x[0]<lo||x[0]>hi)return}else{const u=(lo-x[0])/dx,v=(hi-x[0])/dx;t0=Math.max(0,Math.min(u,v));t1=Math.min(1,Math.max(u,v));if(t0>t1)return}
+        for(const t of[t0,t1]){const h=x[1]+(y[1]-x[1])*t;a=Math.min(a,h);b=Math.max(b,h)}})}
+      if(b>a)R=[Math.max(R[0],a),Math.min(R[1],b)]}
+    return R[1]-R[0]>TOL?{w0:R[0],w1:R[1]}:{w0:0,w1:f.wm}};
   const sale=new Map(); // salientes: tramos de profundidad que se ven desde fuera
   const tramos=(k,i,j,c,oc)=>{const o=[];for(const s of info[k].seg)if(s.oc===oc&&Math.abs(s.a[i]-c)<TOL&&Math.abs(s.b[i]-c)<TOL&&Math.abs(s.a[j]-s.b[j])>TOL)o.push([Math.min(s.a[j],s.b[j]),Math.max(s.a[j],s.b[j])]);return junta(o)};
   for(const k of nom){
@@ -105,27 +112,37 @@ function vistas(doc,reg,rep){
         if(h.length&&!ray&&red)vi.forEach((y,n)=>quita(y.t,n?'-'+n:''));
         else{const z=vi.map(y=>aW(y.t)).sort((x,y)=>y[1]-x[1]),[a,b]=z[0];sale.set(c,z);baja(c,b);if(a>TOL)baja(c.padre,a);hay=true}
       }
-      if(!hay&&red&&!c.holes.length){ops.push({id,nom:'Taladro '+que+' pasante',vista:k,modo:'resta',caras:luz,f,w0:0,w1:f.wm,dudosa:true});if(!doc.ents.some(e=>e.t==='C'&&e.prof>0&&Math.abs(e.r*2-(c.bb[2]-c.bb[0]))<TOL&&d(e.c,[(c.bb[0]+c.bb[2])/2,(c.bb[1]+c.bb[3])/2])<TOL))avisos.push(`${que} en ${NOM[k].toLowerCase()}: no hay aristas que digan la profundidad, lo tomo como pasante. Si es ciego, haz clic en el círculo y pon «Prof. taladro».`)}
+      if(!hay&&red&&!c.holes.length){ops.push({id,nom:'Taladro '+que+' pasante',vista:k,modo:'resta',caras:luz,f,...material(k,c.bb),dudosa:true});if(!doc.ents.some(e=>e.t==='C'&&e.prof>0&&Math.abs(e.r*2-(c.bb[2]-c.bb[0]))<TOL&&d(e.c,[(c.bb[0]+c.bb[2])/2,(c.bb[1]+c.bb[3])/2])<TOL))avisos.push(`${que} en ${NOM[k].toLowerCase()}: no hay aristas que digan la profundidad, lo tomo como pasante. Si es ciego, haz clic en el círculo y pon «Prof. taladro».`)}
     }
     let n=0;for(const[c,h]of tope)if(h<f.wm-TOL){ops.push({id:'t'+k[1]+':'+c.bb.map(x=>x.toFixed(1)).join(','),nom:`Rebaje a ${G.num(h)}`,vista:k,modo:'resta',caras:[{outer:c.outer,holes:c.holes}],f,w0:h,w1:f.wm});n++}
   }
   /* Encuentros (un cilindro que sale de otro): la zona del cuello en una vista no recorre toda la pieza. Se quita de ese contorno
      y el saliente se añade entero, desde el centro del cuerpo hasta su extremo, para que la intersección salga exacta. */
   const quitar=new Map(),pon=new Map();
+  /* los salientes de la cara de atrás se ven a trazos: cuentan los círculos ocultos cuyos bordes son líneas vistas en las otras vistas */
+  for(const o of nom){const g=M[o],iu=eje(g.U),iv=eje(g.V),iw=eje(g.W),I=info[o];I.sal=I.caras.filter(x=>x.padre&&sale.has(x));
+    for(const e of doc.ents){if(e.t!=='C'||doc.capas[e.la]?.lt!=='oculta'||!dentro(g.b,G.bbox(e)))continue;const c=G.regiones([e]).caras[0];if(!c||I.sal.some(x=>x.sil.bb.every((v,i)=>Math.abs(v-c.bb[i])<TOL)))continue;
+      const p=aM(g,[c.bb[0],c.bb[1]]),q=aM(g,[c.bb[2],c.bb[3]]);let z=null;for(const k of nom){if(k===o)continue;const h=M[k],i=[eje(h.U),eje(h.V)].includes(iu)?iu:iv,t=cruza(tramos(k,i,iw,p[i],false),tramos(k,i,iw,q[i],false));if(!t.length)continue;const x=z&&cruza(z,t);z=x&&x.length?x:z||t}
+      if(!z)continue;const n={...c,padre:{},sil:{outer:c.outer,bb:c.bb}};sale.set(n,z.map(t=>[(t[0]-g.O[iw])*g.W[iw],(t[1]-g.O[iw])*g.W[iw]].sort((a,b)=>a-b)));I.sal.push(n)}}
   for(const k of nom){const f=M[k],iu=eje(f.U),iv=eje(f.V);
     for(const c of info[k].caras){const her=info[k].caras.filter(x=>x!==c&&x.sil===c.sil&&!x.padre);if(c.padre||!her.length)continue;const p=aM(f,[c.bb[0],c.bb[1]]),q=aM(f,[c.bb[2],c.bb[3]]);
       for(const o of nom){if(o===k)continue;const g=M[o],i=[eje(g.U),eje(g.V)].includes(iu)?iu:iv,otro=i===iu?iv:iu,iw=eje(g.W),lo=Math.min(p[i],q[i]),hi=Math.max(p[i],q[i]),W=x=>(x-g.O[iw])*g.W[iw],w=[W(p[otro]),W(q[otro])].sort((a,b)=>a-b);
-        const N=info[o].caras.filter(x=>{if(!x.padre||!sale.has(x))return false;const a=aM(g,[x.sil.bb[0],x.sil.bb[1]])[i],b=aM(g,[x.sil.bb[2],x.sil.bb[3]])[i],z=sale.get(x);
+        const N=info[o].sal.filter(x=>{const a=aM(g,[x.sil.bb[0],x.sil.bb[1]])[i],b=aM(g,[x.sil.bb[2],x.sil.bb[3]])[i],z=sale.get(x);
           return Math.abs(Math.min(a,b)-lo)<TOL&&Math.abs(Math.max(a,b)-hi)<TOL&&(z.some(t=>Math.abs(t[1]-w[1])<TOL&&t[0]>w[0]-TOL)||z.some(t=>Math.abs(t[0]-w[0])<TOL&&t[1]<w[1]+TOL))});
         if(!N.length)continue;
         const en=(b,n)=>b[0]>=n.sil.bb[0]-TOL&&b[1]>=n.sil.bb[1]-TOL&&b[2]<=n.sil.bb[2]+TOL&&b[3]<=n.sil.bb[3]+TOL,borde=v=>Math.abs(v)<TOL||Math.abs(v-M.dim[i])<TOL;
         if(info[o].seg.some(s=>!s.oc&&[lo,hi].some(v=>!borde(v)&&Math.abs(s.a[i]-v)<TOL&&Math.abs(s.b[i]-v)<TOL)&&!N.some(n=>en(G.bbox(s.e),n))))continue; // hay una arista que lo prolonga: es un nervio de verdad
-        const resto=her.filter(x=>!(quitar.get(k)||[]).includes(x));if(!resto.length)continue;const bb=G.caja(resto.flatMap(x=>x.outer)),r0=aM(f,[bb[0],bb[1]]),r1=aM(f,[bb[2],bb[3]]),m=W((r0[otro]+r1[otro])/2);
-        quitar.set(k,[...(quitar.get(k)||[]),c]);for(const n of N){const y=pon.get(n)||{o,w:[m,m]};y.w=[Math.min(y.w[0],w[0]<m&&w[1]<=m+TOL?w[0]:m),Math.max(y.w[1],w[1]>m?w[1]:m)];pon.set(n,y)}break}}}
+        if(!her.some(x=>!(quitar.get(k)||[]).includes(x)))continue;
+        quitar.set(k,[...(quitar.get(k)||[]),c]);for(const n of N){const y=pon.get(n)||{o,it:[]};y.it.push({w,k,otro});pon.set(n,y)}break}}}
   for(const[k,l]of quitar)ops.find(o=>o.id==='v-'+k).caras=info[k].caras.filter(x=>!x.padre&&!l.includes(x)).map(x=>({outer:x.outer,holes:[]}));
+  /* cada saliente ocupa su tramo; solo el que nace del cuerpo se prolonga hacia dentro, para que la unión con una superficie curva salga exacta */
+  const pisa=(a,b)=>Math.min(a[2],b[2])-Math.max(a[0],b[0])>TOL&&Math.min(a[3],b[3])-Math.max(a[1],b[1])>TOL;
+  for(const[n,y]of pon){const g=M[y.o],iw=eje(g.W),v=[];for(const{w,k,otro}of y.it){const bb=G.caja(ops.find(o=>o.id==='v-'+k).caras.flatMap(c=>c.outer)),f=M[k],m=((aM(f,[bb[0],bb[1]])[otro]+aM(f,[bb[2],bb[3]])[otro])/2-g.O[iw])*g.W[iw],sobre=x=>[...pon].some(([u,z])=>u!==n&&z.o===y.o&&pisa(u.sil.bb,n.sil.bb)&&z.it.some(t=>t.w.some(q=>Math.abs(q-x)<TOL)));
+      v.push(w[1]>m+TOL?[sobre(w[0])?w[0]:Math.min(m,w[0]),w[1]]:[w[0],sobre(w[1])?w[1]:Math.max(m,w[1])])}
+    y.w=junta(v)}
   /* un rebaje que ya no quita nada, porque el cuerpo sin el cuello no llega a esa altura, no se ejecuta */
   for(const y of ops)if(/^t/.test(y.id)){const g=M[y.vista],iw=eje(g.W);for(const k of quitar.keys()){const f=M[k];if(![eje(f.U),eje(f.V)].includes(iw))continue;const h=Math.max(...ops.find(o=>o.id==='v-'+k).caras.flatMap(c=>c.outer).map(p=>(aM(f,p)[iw]-g.O[iw])*g.W[iw]));if(h<=y.w0+TOL)y.nulo=true}}
-  let nb=ops.filter(o=>o.base).length;for(const[n,y]of pon){const b=n.sil.bb,r=n.sil.outer.length>40&&Math.abs(b[2]-b[0]-b[3]+b[1])<TOL;ops.splice(nb++,0,{id:'x'+y.o[1]+':'+b.map(x=>x.toFixed(1)).join(','),nom:r?`Cilindro Ø${G.num(b[2]-b[0])}`:`Saliente ${G.num(b[2]-b[0])}×${G.num(b[3]-b[1])}`,vista:y.o,modo:'union',caras:[{outer:n.sil.outer,holes:[]}],f:M[y.o],w0:y.w[0],w1:y.w[1]})}
+  let nb=ops.filter(o=>o.base).length;for(const[n,y]of pon){const b=n.sil.bb,r=n.sil.outer.length>40&&Math.abs(b[2]-b[0]-b[3]+b[1])<TOL;y.w.forEach((w,q)=>ops.splice(nb++,0,{id:'x'+y.o[1]+':'+b.map(x=>x.toFixed(1)).join(',')+(q?'-'+q:''),nom:r?`Cilindro Ø${G.num(b[2]-b[0])}`:`Saliente ${G.num(b[2]-b[0])}×${G.num(b[3]-b[1])}`,vista:y.o,modo:'union',caras:[{outer:n.sil.outer,holes:[]}],f:M[y.o],w0:w[0],w1:w[1]}))}
   return{v,M,ops,avisos,fij:bu.fij};
 }
 
