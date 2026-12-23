@@ -208,6 +208,6 @@ function panCorte(){const d=App.doc,M=Corte.marcos(),k=[];if(!M){$('pCorte').rep
       elige('',c.tipo,Corte.TIPOS,x=>{d.cortes={...(d.cortes||{}),[v]:{...c,tipo:x,oc:undefined}}}),
       cor?(()=>{const p=Corte.plano(M,v,c),i=M[v].W.findIndex(x=>x),o=S.ROL.find(r=>Corte.sirve(M,v,r)&&r===c.v)||S.ROL.find(r=>Corte.sirve(M,v,r));
         return h('div',{className:'cu',style:'padding:0'},campo({alzado:'Fondo del plano',planta:'Altura del plano',perfil:'Posición en X'}[v],p.pos,x=>{if(!o)return;const g=M[o],P=[...p.P];P[i]=Math.max(0,Math.min(M.dim[i],x));const a=g.U.findIndex(y=>y),b=g.V.findIndex(y=>y);d.cortes={...d.cortes,[v]:{...c,v:o,p:[g.b[0]+(P[a]-g.O[a])*g.U[a],g.b[1]+(P[b]-g.O[b])*g.V[b]]}}}),
-          c.tipo==='medio'?elige('Lado cortado',c.lado||'der',[['der','Derecho'],['izq','Izquierdo']],x=>{d.cortes={...d.cortes,[v]:{...c,lado:x}}}):null,h('button',{className:'bt',onclick:()=>{mem.cor=v;Cmd.lanza('corte')}},'Señalar en el plano'))})():null))}
+          c.tipo==='medio'?elige('Mitad rayada',c.lado||'der',[['der','Derecha'],['izq','Izquierda'],['arr','Arriba'],['aba','Abajo']],x=>{d.cortes={...d.cortes,[v]:{...c,lado:x}}}):null,h('button',{className:'bt',onclick:()=>{mem.cor=v;Cmd.lanza('corte')}},'Señalar en el plano'))})():null))}
   for(const a of App.proy&&App.proy.avisos||[])k.push(h('p',{className:'nota err'},a));$('pCorte').replaceChildren(...k)}
 function paneles(){if(!App.doc.capas[App.capa])App.capa='cont';panCapas();panProp();panHoja();panCorte()}

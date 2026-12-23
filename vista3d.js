@@ -24,7 +24,8 @@ V3.haz=()=>{
   V3.malla=null;V3.err=r.error;App.proy=null;
   if(s&&App.doc.cortes){try{App.proy=Corte.calcula(M,liso||s,App.doc,Corte.marcos(),!r.M)}catch(e){console.error(e);App.proy={vistas:{},avisos:['No he podido sacar el corte de esta pieza.']}}}
   if(s){const m=S.malla(s);V3.malla=m;const b=s.boundingBox();rmin=b.min;rmax=b.max;let v=m,a=liso?S.malla(liso):null;const e=$('corte').value;
-    if(e!==''){const i=+e,n=[0,0,0];n[i]=i===1?1:-1;const pos=rmin[i]+(rmax[i]-rmin[i])*$('corteV').value/100,q=s.trimByPlane(n,n[i]*pos);v=S.malla(q);q.delete();if(liso){const k=liso.trimByPlane(n,n[i]*pos);a=S.malla(k);k.delete()}}
+    if(e==='q'){const MM=Corte.marcos(),q=Corte.cuarto(M,s,App.doc,MM,!r.M);v=S.malla(q);q.delete();if(liso){const k=Corte.cuarto(M,liso,App.doc,MM,!r.M);a=S.malla(k);k.delete()}}
+    else if(e!==''){const i=+e,n=[0,0,0];n[i]=i===1?1:-1;const pos=rmin[i]+(rmax[i]-rmin[i])*$('corteV').value/100,q=s.trimByPlane(n,n[i]*pos);v=S.malla(q);q.delete();if(liso){const k=liso.trimByPlane(n,n[i]*pos);a=S.malla(k);k.delete()}}
     muestra3(v,a);s.delete();if(liso)liso.delete()}else if(ren){grupo.clear();redraw()}
   $('m3').textContent=s||!M?(M&&ren?'':$('m3').textContent):r.error||(App.doc.modo==='manual'?'Dibuja un contorno cerrado y usa Extruir o Revolucionar.':'Aún no hay sólido.');
   $('i3').textContent=s?`${[0,1,2].map(i=>G.num(rmax[i]-rmin[i])).join(' × ')} mm`:'';
@@ -55,7 +56,7 @@ for(const n of['pointerup','pointercancel'])c3.addEventListener(n,e=>{act.delete
 c3.addEventListener('contextmenu',e=>e.preventDefault());
 c3.addEventListener('wheel',e=>{e.preventDefault();if(ren&&cen)acerca(ps(e),Math.exp(-Math.max(-120,Math.min(120,e.deltaY*(e.deltaMode?33:1)))*.0022))},{passive:false});
 $('b3').addEventListener('click',e=>{const k=e.target.dataset.c;if(k)V3.vista(k)});
-$('corte').addEventListener('change',e=>{$('corteV').hidden=e.target.value==='';V3.haz()});$('corteV').addEventListener('input',()=>V3.pide());
+$('corte').addEventListener('change',e=>{$('corteV').hidden=e.target.value===''||e.target.value==='q';V3.haz()});$('corteV').addEventListener('input',()=>V3.pide());
 }
 function pan3(){const d=App.doc,r=App.res3||{lista:[]},k=[];
   k.push(elige('Cómo',d.modo,[['vistas','Desde las vistas'],['manual','Con operaciones mías']],v=>d.modo=v));
