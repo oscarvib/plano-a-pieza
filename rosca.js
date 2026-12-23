@@ -52,7 +52,7 @@ Rosca.huecos=(doc,reg,lista)=>{const M=entorno(doc,reg),sal=[];if(!M||!lista)ret
   const pon=(id,nom,bb,f,z,ex={})=>{const k=['planta','alzado','perfil'].find(k=>M[k]&&en(M[k].b,bb));if(!k||(!f&&k!=='planta'))return;const m=id+'|'+z.map(v=>v.toFixed(2));if(vis.has(m))return;vis.add(m);const g=M[k],iw=ix(g.W),a=aModelo(g,[bb[0],bb[1]]),b=aModelo(g,[bb[2],bb[3]]),alt=w=>g.O[iw]+w*g.W[iw];
     for(const o of['planta','alzado','perfil']){if(o===k||!M[o])continue;const v=M[o],eu=ix(v.U),ev=ix(v.V),i=eu===iw?ev:eu,pt=(p,w)=>{const m=[0,0,0];m[i]=p;m[iw]=alt(w);return[v.b[0]+(m[eu]-v.O[eu])*v.U[eu],v.b[1]+(m[ev]-v.O[ev])*v.V[ev]]},l=Math.min(a[i],b[i]),h=Math.max(a[i],b[i]);
       const pol=ex.p===undefined?[pt(l,z[0]),pt(h,z[0]),pt(h,z[1]),pt(l,z[1])]:(()=>{const t=ex.fin===z[0]?z[1]:z[0];return[pt(l,t),pt(l,ex.fin),pt((l+h)/2,ex.p),pt(h,ex.fin),pt(h,t)]})();
-      sal.push({id,nom,vista:o,pol,ciego:ex.p!==undefined,ros:/^Rosca/.test(nom),red:!!cir(bb),eje:[pt((l+h)/2,z[0]),pt((l+h)/2,z[1])],lados:[[pt(l,z[0]),pt(l,z[1])],[pt(h,z[0]),pt(h,z[1])],[pt(l,z[0]),pt(h,z[0])],[pt(l,z[1]),pt(h,z[1])]]})}};
+      sal.push({id,nom,vista:o,pol,ciego:ex.p!==undefined,ros:/^Rosca/.test(nom),red:!!cir(bb),eje:[pt((l+h)/2,z[0]),pt((l+h)/2,z[1])],lados:[[pt(l,z[0]),pt(l,z[1])],[pt(h,z[0]),pt(h,z[1])],...z.filter(w=>w>.05&&w<g.wm-.05).map(w=>[pt(l,w),pt(h,w)])]})}};
   const cir=bb=>doc.ents.find(e=>e.t==='C'&&doc.capas[e.la].con&&G.bbox(e).every((v,i)=>Math.abs(v-bb[i])<.05)),nombre=(bb,e)=>e?(e.ros?'Rosca '+Rosca.nombre(e.ros.d||e.r*2,e.ros.p):'Taladro Ø'+G.num(e.r*2)):`Hueco ${G.num(bb[2]-bb[0])}×${G.num(bb[3]-bb[1])}`;
   for(const o of lista){if(o.off||o.rosca)continue;
     if(o.ciego){const e=doc.ents.find(x=>x.id===o.ent);if(e)pon(e.id,nombre(0,e),G.bbox(e),lista.length&&M?{}:null,[o.w0,o.w1],{fin:o.fin,p:o.p});continue}
@@ -96,6 +96,8 @@ Rosca.enVistas=(doc,reg,lista,cor)=>{const o=[];if(!doc.ents.some(e=>(e.ros||e.p
           if(q.k==='int'&&!ci){const a=v.pt(c+s*e.r,hz[0]),b=v.pt(c+s*e.r,hz[1]);if(!doc.ents.some(x=>doc.capas[x.la]&&(doc.capas[x.la].con||doc.capas[x.la].lt==='oculta')&&paralela(x,a,b)))o.push({...G.L(a,b,corte?'cont':'oculta'),aris:corte})}}
         ['w0','w1'].forEach((n,j)=>{if(Math.abs(z[j]-hz[j])>.01)o.push({...G.L(v.pt(c-q.d/2,z[j]),v.pt(c+q.d/2,z[j]),la),gr:corte||q.k==='ext'?.5:undefined})})}}}
   return o};
+/* círculos cuyo centro cae en el plano de corte de una vista: se dibujan como cortados */
+Rosca.enPlano=(doc,M,k,pos)=>doc.ents.filter(e=>{if(e.t!=='C'||!doc.capas[e.la].con)return false;const L=lados(M,e);return L&&L.k!==k&&ix(M[L.k].W)!==ix(M[k].W)&&Math.abs(L.c[ix(M[k].W)]-pos)<.05}).map(e=>e.id);
 /* al roscar un taladro ya dibujado, lleva sus aristas de las otras vistas a la broca nueva */
 Rosca.ajusta=(doc,reg,es)=>{const M=entorno(doc,reg);if(!M)return;const mov=new Map();
   const quita=new Set();for(const{e,r0}of es){if(Math.abs(e.r-r0)<1e-6&&!e.prof)continue;const L=lados(M,e);if(!L)continue;

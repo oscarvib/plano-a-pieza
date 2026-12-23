@@ -103,6 +103,7 @@ Medidas.cambia=(doc0,id,val)=>{
   const mv=(g,p,c)=>[0,1].map(a=>cl((f(g,a,mo(g,a,p[a]),c&&c[a])-g.no[a])/g.s[a]));
   const semH=doc.ents.filter(e=>e.t==='H').map(e=>[e,G.semilla({outer:e.loops[0],holes:e.loops.slice(1)})]);
   const mapaOps=doc.ops.map(o=>({o,sem:(o.sem||[]).map(p=>mv(de(p),p)),eje:o.eje&&o.eje.map(p=>mv(de(p),p)),var:o.var}));
+  for(const c of Object.values(doc.cortes||{}))if(c&&c.p)c.p=mv(de(c.p),c.p);
   const cruces=new Map();for(const e of doc.ents)if(e.t==='L'&&esEje(e)){const c=doc.ents.find(x=>x.t==='C'&&con(x)&&gr.get(x)===gr.get(e)&&G.dist(x.c,G.punto(e,.5))<T);if(c)cruces.set(e,c)}
   const mal=[],lon=new Map(doc.ents.filter(e=>e.t==='L'&&con(e)).map(e=>[e,G.sub(e.p[1],e.p[0])]));const c0=new Map(doc.ents.filter(e=>e.c).map(e=>[e,[...e.c]]));
   for(const e of doc.ents){const g=gr.get(e);if(e.t==='L'&&!cruces.has(e)){const k=esEje(e)?[0,1].map(a=>Math.abs(e.p[0][a]-e.p[1][a])<T?'e':''):null;e.p=e.p.map(p=>mv(g,p,k))}else if(e.t==='C'||e.t==='A'){e.c=mv(g,e.c);if(dr.has(e))e.r=cl(e.r+dr.get(e));else if(e.t==='C'&&esEje(e))0}

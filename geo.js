@@ -71,6 +71,7 @@ function bbox(e){
   if(e.t==='C')return[e.c[0]-e.r,e.c[1]-e.r,e.c[0]+e.r,e.c[1]+e.r];
   if(e.t==='A'){const q=[...ends(e)];for(let i=0;i<4;i++)if(inArc(e,i*Math.PI/2))q.push(pol(e.c,e.r,i*Math.PI/2));return caja(q)}
   if(e.t==='H')return caja(e.loops.flat());
+  if(e.t==='P')return caja(e.ps.flatMap(q=>q.pts));
   if(e.t==='T'){const w=e.h*.62*e.s.length,q=[[0,0],[w,0],[w,e.h],[0,e.h]].map(v=>{const a=(e.rot||0),x=v[0]-(e.al==='c'?w/2:0);return[e.p[0][0]+x*Math.cos(a)-v[1]*Math.sin(a),e.p[0][1]+x*Math.sin(a)+v[1]*Math.cos(a)]});return caja(q)}
   return caja(e.p);
 }
@@ -149,6 +150,7 @@ function prims(e,esc=1){ // esc = mm de modelo por mm de papel
   if(e.t==='A')return[{k:'a',c:e.c,r:e.r,a0:e.a0,a1:e.a0+span(e)}];
   if(e.t==='T')return[{k:'t',p:e.p[0],s:e.s,h:e.h,rot:e.rot||0,al:e.al||'l'}];
   if(e.t==='H')return rayado(e);
+  if(e.t==='P')return e.ps;
   if(e.t!=='D')return[];
   const h=(e.h||3)*esc,f=2.6*esc,o=[],s=textoCota(e),lin=(a,b)=>o.push({k:'l',pts:[a,b]});
   const fl=(p,u)=>{const n=[-u[1],u[0]],q=add(p,u,-f);o.push({k:'f',pts:[p,add(q,n,f*.17),add(q,n,-f*.17)]})};

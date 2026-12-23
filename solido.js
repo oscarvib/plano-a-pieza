@@ -132,7 +132,8 @@ const alturas=(o,f)=>{let a=Math.min(o.w0,o.w1),b=Math.max(o.w0,o.w1);if(b-a>1e-
 const MARCO={b:[0,0],O:[0,0,0],U:[1,0,0],V:[0,1,0],W:[0,0,1]};
 function solido(MF,ops,orig){
   const {CrossSection,Manifold}=MF,basura=[],g=x=>(basura.push(x),x);let r=null;
-  const seccion=caras=>{let s=null;for(const c of caras){const q=g(CrossSection.ofPolygons([c.outer,...c.holes],'EvenOdd'));s=s?g(s.add(q)):q}return s};
+  const limpio=l=>{const r=[];for(const p of l)if(!r.length||d(p,r[r.length-1])>.012)r.push(p);while(r.length>3&&d(r[0],r[r.length-1])<=.012)r.pop();return r.length>2?r:l}; // puntos casi repetidos: darían facetas falsas
+  const seccion=caras=>{let s=null;for(const c of caras){const q=g(CrossSection.ofPolygons([c.outer,...c.holes].map(limpio),'EvenOdd'));s=s?g(s.add(q)):q}return s};
   const mat=f=>[...f.U,0,...f.V,0,...f.W,0,...[0,1,2].map(i=>f.O[i]-f.b[0]*f.U[i]-f.b[1]*f.V[i]),1];
   try{
     for(const o of ops){

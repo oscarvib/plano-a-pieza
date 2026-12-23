@@ -1,0 +1,62 @@
+/* Vistas en corte o redibujadas desde el sólido: sección rayada, aristas vistas, marca del plano y control de ocultas.
+   doc.cortes[vista]={tipo:'gen'|'total'|'medio', v, p, lado:'der'|'izq', oc}. p es un punto del plano en la vista v, así sigue a las cotas. */
+const Corte={};
+{
+const ix=v=>v.findIndex(x=>x),aM=(f,p)=>[0,1,2].map(i=>f.O[i]+(p[0]-f.b[0])*f.U[i]+(p[1]-f.b[1])*f.V[i]);
+Corte.TIPOS=[['no','Como está dibujada'],['gen','Redibujada desde el 3D'],['total','Corte total'],['medio','Medio corte']];
+Corte.marcos=()=>{const r=App.res3;if(r&&r.M)return r.M;const v=S.detectar(App.doc,regs());return v&&S.marcos(v)};
+Corte.vistaDe=(M,p)=>{let m=null;for(const k of S.ROL){if(!M[k])continue;const b=M[k].b,d=Math.hypot(Math.max(b[0]-p[0],0,p[0]-b[2]),Math.max(b[1]-p[1],0,p[1]-b[3]));if(!m||d<m.d)m={k,d}}return m&&m.k};
+Corte.sirve=(M,k,v)=>v!==k&&M[v]&&[ix(M[v].U),ix(M[v].V)].includes(ix(M[k].W));
+/* plano en coordenadas de la vista: w0 = altura del plano hacia el que mira, us = eje de simetría del medio corte */
+function plano(M,k,c){const f=M[k],iw=ix(f.W),iu=ix(f.U);let P=M.dim.map(x=>x/2);if(c.p&&M[c.v]&&Corte.sirve(M,k,c.v)){const g=M[c.v],q=aM(g,c.p);P=P.map((x,i)=>[ix(g.U),ix(g.V)].includes(i)?q[i]:x)}
+  return{pos:P[iw],w0:(P[iw]-f.O[iw])*f.W[iw],us:(P[iu]-f.O[iu])*f.U[iu],P}}
+Corte.plano=plano;
+/* calcula el dibujo de cada vista a partir del sólido liso (sin hélices) */
+Corte.calcula=(MF,s,doc,M,manual)=>{const sal={vistas:{},avisos:[]},cs=doc.cortes||{};if(!M||!Object.values(cs).some(c=>c&&c.tipo!=='no'))return sal;
+  const ba=[],g=x=>(ba.push(x),x);try{
+    let m=s;if(manual){if(!M.planta){sal.avisos.push('Para sacar cortes de una pieza hecha con operaciones hace falta tener la planta alineada con el alzado.');return sal}m=g(s.translate([-M.planta.b[0],-M.planta.b[1],0]))}
+    const bx=m.boundingBox();if(M.dim.some((d,i)=>Math.abs(bx.min[i])>.2||Math.abs(bx.max[i]-d)>.2)){sal.avisos.push('El 3D no mide lo mismo que las vistas, así que no puedo sacar los cortes de él.');return sal}
+    for(const k of S.ROL){const c=cs[k],f=M[k];if(!c||c.tipo==='no'||!f)continue;const{w0,us}=plano(M,k,c),O=f.O,dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+      let q=g(m.transform([f.U[0],f.V[0],f.W[0],0,f.U[1],f.V[1],f.W[1],0,f.U[2],f.V[2],f.W[2],0,-dot(f.U,O),-dot(f.V,O),-dot(f.W,O),1])),loops=[],R=2*Math.hypot(...M.dim)+10,der=c.lado!=='izq';
+      if(c.tipo!=='gen'){if(w0<=.001||w0>=f.wm-.001){sal.avisos.push(`${S.NOM[k]}: el plano de corte queda fuera de la pieza.`);continue}
+        let x=g(q.slice(w0));if(c.tipo==='medio')x=g(x.intersect(g(g(MF.CrossSection.square([R,2*R])).translate([der?us:us-R,-R]))));loops=x.toPolygons().map(l=>l.map(p=>[p[0]+f.b[0],p[1]+f.b[1]]));
+        q=g(q.subtract(g(g(MF.Manifold.cube([c.tipo==='medio'?R:2*R,2*R,R])).translate([c.tipo==='medio'?(der?us:us-R):-R,-R,w0]))))}
+      sal.vistas[k]={loops,ps:aristas(S.malla(q),c.tipo==='medio'?us:null).map(l=>({k:'l',pts:l.map(p=>[p[0]+f.b[0],p[1]+f.b[1]])}))}}
+    return sal}finally{for(const b of ba)try{b.delete()}catch{}}};
+/* aristas vivas y contornos aparentes que se ven mirando desde +z */
+function aristas({v,t},us){const n=t.length/3,N=[],P=i=>[v[i*3],v[i*3+1],v[i*3+2]],ar=new Map();
+  for(let i=0;i<n;i++){const a=P(t[i*3]),b=P(t[i*3+1]),c=P(t[i*3+2]),u=[0,1,2].map(k=>b[k]-a[k]),w=[0,1,2].map(k=>c[k]-a[k]),m=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],l=Math.hypot(...m)||1;N.push(m.map(x=>x/l));for(let k=0;k<3;k++){const p=t[i*3+k],q=t[i*3+(k+1)%3],y=p<q?p+'_'+q:q+'_'+p,z=ar.get(y);z?z.push(i):ar.set(y,[i])}}
+  let b=[1/0,1/0,-1/0,-1/0];for(let i=0;i<v.length;i+=3){b[0]=Math.min(b[0],v[i]);b[1]=Math.min(b[1],v[i+1]);b[2]=Math.max(b[2],v[i]);b[3]=Math.max(b[3],v[i+1])}
+  const G0=48,dx=(b[2]-b[0])/G0||1,dy=(b[3]-b[1])/G0||1,cel=Array.from({length:G0*G0},()=>[]),cl=x=>Math.max(0,Math.min(G0-1,x|0));
+  for(let i=0;i<n;i++)if(N[i][2]>1e-5){const q=[0,1,2].map(k=>P(t[i*3+k])),xs=q.map(p=>p[0]),ys=q.map(p=>p[1]);for(let x=cl((Math.min(...xs)-b[0])/dx-.01);x<=cl((Math.max(...xs)-b[0])/dx+.01);x++)for(let y=cl((Math.min(...ys)-b[1])/dy-.01);y<=cl((Math.max(...ys)-b[1])/dy+.01);y++)cel[y*G0+x].push(q)}
+  const tapa=(x,y,z)=>{if(x<b[0]||x>b[2]||y<b[1]||y>b[3])return false;for(const[a,q,c]of cel[cl((y-b[1])/dy)*G0+cl((x-b[0])/dx)]){const d=(q[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(q[1]-a[1]);if(d<1e-12)continue;const s=((x-a[0])*(c[1]-a[1])-(c[0]-a[0])*(y-a[1]))/d,r=((q[0]-a[0])*(y-a[1])-(x-a[0])*(q[1]-a[1]))/d;if(s<0||r<0||s+r>1)continue;if(a[2]+s*(q[2]-a[2])+r*(c[2]-a[2])>z+2e-3)return true}return false};
+  const rec=new Map(),L=.01,larga=Math.max(b[2]-b[0],b[3]-b[1])/60;
+  for(const[y,f]of ar){if(f.length!==2)continue;const[A,B]=f.map(i=>N[i]),viva=A[0]*B[0]+A[1]*B[1]+A[2]*B[2]<.9,apa=(A[2]>1e-4)!==(B[2]>1e-4);if(!viva&&!apa)continue;if(A[2]<-1e-4&&B[2]<-1e-4)continue;
+    const[p,q]=y.split('_').map(i=>P(+i)),d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<1e-4)continue;if(us!==null&&Math.abs(p[0]-us)<1e-3&&Math.abs(q[0]-us)<1e-3)continue;
+    const u=[(q[0]-p[0])/d,(q[1]-p[1])/d],k=Math.max(1,Math.ceil(d/larga));
+    for(let i=0;i<k;i++){const m=(i+.5)/k,x=p[0]+(q[0]-p[0])*m,yy=p[1]+(q[1]-p[1])*m,z=p[2]+(q[2]-p[2])*m;if(tapa(x-u[1]*L,yy+u[0]*L,z)&&tapa(x+u[1]*L,yy-u[0]*L,z))continue;
+      let e=[u[0],u[1]];if(e[0]<-1e-9||(Math.abs(e[0])<1e-9&&e[1]<0))e=[-e[0],-e[1]];const o=-e[1]*p[0]+e[0]*p[1],key=Math.round(Math.atan2(e[1],e[0])*2e3)+'|'+Math.round(o*100),w=i=>p[0]+(q[0]-p[0])*i/k,h=i=>p[1]+(q[1]-p[1])*i/k,s=[w(i)*e[0]+h(i)*e[1],w(i+1)*e[0]+h(i+1)*e[1]].sort((a,b)=>a-b);
+      rec.has(key)?rec.get(key).s.push(s):rec.set(key,{e,o,s:[s]})}}
+  const seg=[];for(const{e,o,s}of rec.values()){s.sort((a,b)=>a[0]-b[0]);let c=null;const mete=()=>c&&seg.push(c.map(x=>[x*e[0]-o*e[1],x*e[1]+o*e[0]]));for(const i of s){if(c&&i[0]<=c[1]+2e-3)c[1]=Math.max(c[1],i[1]);else{mete();c=[...i]}}mete()}
+  /* une los tramos seguidos en polilíneas */
+  const cla=p=>Math.round(p[0]*50)+','+Math.round(p[1]*50),nod=new Map();seg.forEach((s,i)=>s.forEach(p=>{const k=cla(p);nod.has(k)?nod.get(k).push(i):nod.set(k,[i])}));const uso=new Set(),sal=[];
+  seg.forEach((s,i)=>{if(uso.has(i))return;uso.add(i);const l=[...s];for(const fin of[true,false])for(;;){const p=fin?l[l.length-1]:l[0],r=nod.get(cla(p));if(r.length!==2)break;const j=r.find(x=>!uso.has(x));if(j===undefined)break;uso.add(j);const[a,b]=seg[j],o=cla(a)===cla(p)?b:a;fin?l.push(o):l.unshift(o)}sal.push(l)});return sal}
+Corte.aristas=aristas;
+
+/* qué se deja de pintar y qué se añade */
+const en=(b,c,t=.06)=>c[0]>=b[0]-t&&c[1]>=b[1]-t&&c[2]<=b[2]+t&&c[3]<=b[3]+t;
+Corte.activas=()=>{const d=App.doc,M=Corte.marcos(),r={M,vis:{},sinOc:{}};if(!M)return r;for(const k of S.ROL){const c=(d.cortes||{})[k];if(!M[k]||!c)continue;const v=App.proy&&App.proy.vistas[k];if(c.tipo!=='no'&&v)r.vis[k]=v;if(c.oc===false||(c.oc===undefined&&c.tipo!=='no'&&v))r.sinOc[k]=true}return r};
+Corte.oculta=(e,a)=>{const c=App.doc.capas[e.la];if(!a.M||!c||e.t==='D'||e.t==='T')return false;const con=c.con,oc=c.lt==='oculta';if(!con&&!oc&&e.t!=='H')return false;const b=G.bbox(e);
+  for(const k of S.ROL){if(!a.M[k]||!en(a.M[k].b,b))continue;if(oc)return!!a.sinOc[k];if(a.vis[k])return true}return false};
+Corte.dibuja=a=>{const o=[],d=App.doc,k1=esc();if(!a.M)return o;let n=0;
+  for(const k of S.ROL){const v=a.vis[k];if(!v)continue;const c=d.cortes[k],f=a.M[k];o.push({t:'P',ps:v.ps,la:'cont'});if(c.tipo==='gen')continue;if(v.loops.length)o.push({t:'H',loops:v.loops,g:3*k1,an:45,la:d.capas.ray?'ray':'cont'});
+    const X='ABC'[n++],la=d.capas.eje?'eje':'cont',{P,us}=plano(a.M,k,c),tx=(p,s)=>o.push({t:'T',p:[p],s,h:5*k1,rot:0,al:'c',la:d.capas.texto?'texto':'cont'});tx([(f.b[0]+f.b[2])/2,f.b[1]-11*k1],X+'-'+X);
+    const h=c.v&&Corte.sirve(a.M,k,c.v)?c.v:S.ROL.filter(r=>r!=='perfil'||!a.M.planta).find(r=>Corte.sirve(a.M,k,r))||S.ROL.find(r=>Corte.sirve(a.M,k,r));if(!h)continue;
+    const g=a.M[h],iw=ix(f.W),iu=ix(f.U),xy=m=>{const eu=ix(g.U),ev=ix(g.V);return[g.b[0]+(m[eu]-g.O[eu])*g.U[eu],g.b[1]+(m[ev]-g.O[ev])*g.V[ev]]},pt=(x,w)=>{const m=[0,0,0];m[iu]=x;m[iw]=w;return xy(m)};
+    if(![ix(g.U),ix(g.V)].includes(iu)){continue}
+    const s0=pt(0,P[iw]),s1=pt(a.M.dim[iu],P[iw]),u=G.uni(G.sub(s1,s0)),A=G.add(s0,u,-9*k1),B=G.add(s1,u,9*k1),mira=G.uni(G.sub(pt(0,0),pt(0,f.W[iw]))),ce=pt(P[iu],P[iw]);
+    const flecha=q=>{const b=G.add(q,mira,-9*k1),e=G.add(q,mira,-.6*k1),nn=[-mira[1],mira[0]],m=G.add(e,mira,-3.5*k1);o.push({t:'P',la:'cont',gr:.35,ps:[{k:'l',pts:[b,m]},{k:'f',pts:[e,G.add(m,nn,1.1*k1),G.add(m,nn,-1.1*k1)]}]});tx(G.add(G.add(b,mira,-3.5*k1),[0,-2.5*k1]),X)},gr=(p,q)=>o.push({...G.L(p,q,'cont'),gr:.7});
+    if(c.tipo==='total'){o.push(G.L(A,B,la));gr(A,G.add(A,u,6*k1));gr(B,G.add(B,u,-6*k1));flecha(A);flecha(B)}
+    else{const der=(c.lado!=='izq')===(f.U[iu]>0),E=der?B:A,s=der?-1:1;o.push(G.L(ce,E,la));gr(E,G.add(E,u,s*6*k1));gr(ce,G.add(ce,u,-s*4*k1));flecha(E)}}
+  return o};
+}

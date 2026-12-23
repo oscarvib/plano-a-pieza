@@ -21,13 +21,14 @@ V3.ops=()=>{const d=App.doc,reg=regs();let ops=[],res={avisos:[]};
 V3.haz=()=>{
   const r=V3.ops();App.res3=r;App.vis=r.v||null;let s=null,liso=null; // liso: el sólido sin hélices, para dibujar solo las aristas de la pieza
   if(!r.error&&M){try{s=S.solido(M,r.lista.filter(o=>!o.rosca));V3.vol=s?s.volume():0;const ro=r.lista.filter(o=>o.rosca&&!o.off);if(s&&ro.length&&App.doc.ros3!=='simple'){const x=Rosca.talla(M,s,ro);if(x!==s){liso=s;s=x}}}catch(e){console.error(e);r.error='No he podido construir el sólido con estas operaciones.'}}
-  V3.malla=null;V3.err=r.error;
+  V3.malla=null;V3.err=r.error;App.proy=null;
+  if(s&&App.doc.cortes){try{App.proy=Corte.calcula(M,liso||s,App.doc,Corte.marcos(),!r.M)}catch(e){console.error(e);App.proy={vistas:{},avisos:['No he podido sacar el corte de esta pieza.']}}}
   if(s){const m=S.malla(s);V3.malla=m;const b=s.boundingBox();rmin=b.min;rmax=b.max;let v=m,a=liso?S.malla(liso):null;const e=$('corte').value;
     if(e!==''){const i=+e,n=[0,0,0];n[i]=i===1?1:-1;const pos=rmin[i]+(rmax[i]-rmin[i])*$('corteV').value/100,q=s.trimByPlane(n,n[i]*pos);v=S.malla(q);q.delete();if(liso){const k=liso.trimByPlane(n,n[i]*pos);a=S.malla(k);k.delete()}}
     muestra3(v,a);s.delete();if(liso)liso.delete()}else if(ren){grupo.clear();redraw()}
   $('m3').textContent=s||!M?(M&&ren?'':$('m3').textContent):r.error||(App.doc.modo==='manual'?'Dibuja un contorno cerrado y usa Extruir o Revolucionar.':'Aún no hay sólido.');
   $('i3').textContent=s?`${[0,1,2].map(i=>G.num(rmax[i]-rmin[i])).join(' × ')} mm`:'';
-  pan3();panMasa();pinta()};
+  pan3();panMasa();panCorte();pinta()};
 function muestra3(m,ar){if(!ren)return;
   const n=m.t.length,pos=new Float32Array(n*3),nor=new Float32Array(n*3),fn=[],mapa=new Map(),clave=i=>`${Math.round(m.v[i*3]*1e3)},${Math.round(m.v[i*3+1]*1e3)},${Math.round(m.v[i*3+2]*1e3)}`;
   for(let i=0;i<n;i+=3){const p=[0,1,2].map(k=>new T.Vector3().fromArray(m.v,m.t[i+k]*3)),v=new T.Vector3().crossVectors(p[1].clone().sub(p[0]),p[2].clone().sub(p[0]));fn.push(v);for(let k=0;k<3;k++){p[k].toArray(pos,(i+k)*3);const c=clave(m.t[i+k]);mapa.has(c)?mapa.get(c).push(i/3):mapa.set(c,[i/3])}}
