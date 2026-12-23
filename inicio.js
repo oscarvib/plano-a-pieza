@@ -11,8 +11,8 @@ $('fichB').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.lengt
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)Fich.abre(f)});
 $('bDes').onclick=deshacer;$('bReh').onclick=rehacer;$('bEnc').onclick=()=>{encuadra();V3.vista(V3.dir||'iso')};$('bPanel').onclick=()=>{$('panel').hidden=!$('panel').hidden};
 $('bCerrar').onclick=()=>$('ayuda').close();
-$('tAyuda').append(...[['25','Distancia hacia donde apunta el cursor'],['40;15','Desplazamiento X;Y desde el punto anterior (también 40,15)'],['30<45','Distancia y ángulo'],['#40;15','Coordenada absoluta'],['Intro, espacio o botón derecho','Aceptar; sin orden, repite la última'],['Doble clic en una cota','Cambiar su medida y mover el dibujo'],['Mayús (pulsar y soltar)','Fijar la línea de proyección para enganchar otro punto; otra vez, soltarla'],['Esc','Cancelar'],['Supr','Borrar la selección'],['F3 / F8 / F9','Referencias / ortogonal / rejilla'],['Rueda','Zoom al cursor; pulsada, encuadre'],['Ventana hacia la izquierda','Elige también lo que solo toca'],['En el 3D','Arrastra para girar sobre el punto pinchado; Mayús o botón derecho desplaza'],...Object.values(ORD).filter(Boolean).map(o=>[o.a.toUpperCase(),o.n])].map(([a,b])=>h('tr',{},h('td',{},a),h('td',{},b))));
-const est=[['ref','Referencias','F3'],['orto','Ortogonal','F8'],['rej','Rejilla','F9']];
+$('tAyuda').append(...[['25','Distancia hacia donde apunta el cursor'],['40;15','Desplazamiento X;Y desde el punto anterior (también 40,15)'],['30<45','Distancia y ángulo'],['#40;15','Coordenada absoluta'],['Intro, espacio o botón derecho','Aceptar; sin orden, repite la última'],['Doble clic en una cota','Cambiar su medida y mover el dibujo'],['Mayús (pulsar y soltar)','Fijar la línea de proyección para enganchar otro punto; otra vez, soltarla'],['Esc','Cancelar'],['Supr','Borrar la selección'],['F3 / F8 / F9','Referencias / ortogonal / rejilla'],['F4','Pararse en medidas que ya existen y vincularlas'],['Rueda','Zoom al cursor; pulsada, encuadre'],['Ventana hacia la izquierda','Elige también lo que solo toca'],['En el 3D','Arrastra para girar sobre el punto pinchado; Mayús o botón derecho desplaza'],...Object.values(ORD).filter(Boolean).map(o=>[o.a.toUpperCase(),o.n])].map(([a,b])=>h('tr',{},h('td',{},a),h('td',{},b))));
+const est=[['ref','Referencias','F3'],['orto','Ortogonal','F8'],['rej','Rejilla','F9'],['igu','Igualar','F4']];
 const conm=k=>{App[k]=!App[k];document.querySelector(`#est [data-k=${k}]`).setAttribute('aria-pressed',App[k]);pinta()};
 $('est').append(h('span',{id:'xy'}),...est.map(([k,t,f])=>h('button',{'data-k':k,'aria-pressed':String(App[k]),title:f,onclick:()=>conm(k)},t)));
 $('cmd').addEventListener('keydown',e=>{if(e.key==='Enter'||(e.key===' '&&!(Cmd.r&&Cmd.r.txt))){e.preventDefault();const t=e.target.value;e.target.value='';Cmd.intro(t)}});
@@ -22,7 +22,7 @@ addEventListener('keydown',e=>{
   if($('ayuda').open)return;if(e.target.id==='edCota')return;const en=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target!==$('cmd');
   if(e.key==='Escape'){Cmd.cancela();$('cmd').value='';cierraMenus();return}
   if(e.key==='F1'){e.preventDefault();$('ayuda').showModal();return}
-  const f={F3:'ref',F8:'orto',F9:'rej'}[e.key];if(f){e.preventDefault();return conm(f)}
+  const f={F3:'ref',F8:'orto',F9:'rej',F4:'igu'}[e.key];if(f){e.preventDefault();return conm(f)}
   if(en)return;const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),vacio=!$('cmd').value;
   if(c&&k==='z'){e.preventDefault();return e.shiftKey?rehacer():deshacer()}if(c&&k==='y'){e.preventDefault();return rehacer()}
   if(c&&k==='s'){e.preventDefault();return Fich.menu.find(m=>m[0].startsWith('Guardar'))[1]()}if(c&&k==='a'&&vacio){e.preventDefault();libres().forEach(x=>App.sel.add(x.id));return selCambia()}

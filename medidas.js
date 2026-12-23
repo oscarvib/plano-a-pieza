@@ -30,7 +30,7 @@ Medidas.cambia=(doc0,id,val)=>{
   const mo=(g,a,x)=>g.o[a]+g.s[a]*x;
   /* cambios de radio */
   const dr=new Map();let lineal=true,pitch=null;
-  const radio=(e,r)=>{if(r<=1e-3)return false;dr.set(e,r-e.r);return true};
+  const radio=(e,r)=>{if(r<=1e-3)return false;for(const x of e.lg||doc.ents.some(y=>y.lg===e.id)?Vinc.grupo(doc,e):[e])if(x===e||(x.r&&!x.ros))dr.set(x,r-x.r);return true};
   const iguales=(e,s)=>{const m=/^\s*(\d+)\s*x/i.exec(s||'');return m&&+m[1]>1?doc.ents.filter(x=>x.t==='C'&&x.la===e.la&&gr.get(x)===gr.get(e)&&Math.abs(x.r-e.r)<T&&!x.ros===!e.ros):[e]};
   if(cota.k==='dia'||cota.k==='rad'){lineal=false;const r0=G.dist(cota.p[0],cota.p[1]),r=cota.k==='dia'?val/2:val,c=doc.ents.find(e=>(e.t==='C'||e.t==='A')&&G.dist(e.c,cota.p[0])<T&&(Math.abs(e.r-r0)<T||(e.ros&&e.ros.d&&Math.abs(e.ros.d/2-r0)<T)));
     if(!c)return{error:'Esa cota no está puesta sobre ningún círculo del dibujo.'};
@@ -69,6 +69,9 @@ Medidas.cambia=(doc0,id,val)=>{
     if(q.length===1){const[A,B]=q[0],lo=Math.min(A.x,B.x),hi=Math.max(A.x,B.x);if(!(A.cen&&B.cen))for(const e of doc.ents)if(e.t==='C'&&con(e)){const g=gr.get(e);for(const a of[0,1])if(g.ej[a]===A.ax&&Math.abs(mo(g,a,e.c[a])-e.r-lo)<T&&Math.abs(mo(g,a,e.c[a])+e.r-hi)<T){if(e.ros&&e.ros.k==='int')return{error:'Es un agujero roscado: haz clic en su círculo y cambia «Métrica M».'};radio(e,val/2)}}}
     if(!dr.size){for(const[A,B,k]of q)if(!dif(A,B,k*(val-viejo)))return{error:'Esa medida no se puede cambiar así.'};
       if(/[Øø]/.test(cota.s||'')&&q.length===1){const[A,B]=q[0],m=ejes.find(v=>v.g===A.g&&v.a===A.a&&Math.abs(v.x*2-A.x-B.x)<2*T);if(m){fijo(m);s.mete([[m,2],[A,-1],[B,-1]],0)}}}}
+  /* líneas vinculadas: misma longitud que la que manda */
+  for(const e of doc.ents)if(e.t==='L'&&e.lg&&geo(e)){const m=doc.ents.find(x=>x.id===e.lg);if(!m||m.t!=='L'||!geo(m))continue;const eq=(x,sg)=>{const g=gr.get(x),a=[0,1].find(a=>Math.abs(x.p[0][1-a]-x.p[1][1-a])<T);if(a===undefined)return null;const A=inc(g,a,mo(g,a,x.p[0][a])),B=inc(g,a,mo(g,a,x.p[1][a]));if(!A||!B)return null;const s=Math.sign(B.x-A.x)*sg;return[[B,s],[A,-s]]},p=eq(e,1),q=eq(m,-1);if(!p||!q)continue;
+    const c=new Map();for(const[v,k]of[...p,...q])c.set(v,(c.get(v)||0)+k);for(const[v,k]of[...c])if(!k)c.delete(v);if(c.size)s.mete([...c],G.dist(...m.p)-G.dist(...e.p))}
   /* círculos y arcos: sus bordes van con el centro */
   const atado=(e,ds)=>{const g=gr.get(e);for(const a of[0,1]){const C=inc(g,a,mo(g,a,e.c[a]));if(!C)continue;for(const v of todas(g.ej[a],C.x,'e'))if(ejeDe(v,e))dif(C,v,0);const ps=e.t==='A'?G.ends(e).map(p=>mo(g,a,p[a])-C.x):[];for(const k of ps){const v=inc(g,a,C.x+k);if(v&&v!==C)dif(C,v,k/e.r*ds)}
     for(const k of[-e.r,e.r])for(const v of todas(g.ej[a],C.x+k,''))if(v!==C&&!(v.cen&&!v.muro))dif(C,v,k/e.r*ds)}};

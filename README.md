@@ -8,6 +8,7 @@ Dibujo mecánico 2D que se levanta a 3D, en el navegador y sin instalar nada.
 - Las vistas reconocidas quedan fijas, y se puede elegir a mano cuál es cada una
 - Vistas en corte total o medio, sacadas del sólido, con control de líneas ocultas
 - Bloques: carga un DXF o parte del dibujo como un solo objeto, con escala, giro y punto de inserción
+- Medidas vinculadas: al dibujar se para en diámetros y longitudes que ya existen
 - Taladros pasantes o ciegos, con punta de 120°
 - Roscas métricas ISO en agujeros y ejes, con símbolo en el plano y hélice en 3D
 - Masa, centro de gravedad e inercias
@@ -33,6 +34,7 @@ También funciona abriendo `index.html` con doble clic, aunque así no se puede 
 | `medidas.js` | Recoloca la geometría al cambiar una cota |
 | `corte.js` | Cortes y vistas redibujadas desde el 3D |
 | `bloques.js` | Bloques |
+| `vinculos.js` | Medidas iguales y vinculadas |
 | `app.js`, `ordenes.js` | Lienzo, paneles y órdenes de dibujo |
 | `vista3d.js` | Visor 3D, operaciones y masas |
 | `ficheros.js` | Lectura y escritura de ficheros |

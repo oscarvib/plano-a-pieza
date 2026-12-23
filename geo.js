@@ -57,7 +57,7 @@ function inter(a,b,infA=false,infB=false){
 const par=(e,p)=>{if(e.t==='L'){const d=sub(e.p[1],e.p[0]);return((p[0]-e.p[0][0])*d[0]+(p[1]-e.p[0][1])*d[1])/(d[0]*d[0]+d[1]*d[1]||1)}
   const a0=e.t==='C'?0:e.a0;let d=nz(ang(e.c,p)-a0);if(e.t==='A'&&d>span(e)+(TAU-span(e))/2)d-=TAU;return d/span(e)};
 const punto=(e,t)=>e.t==='L'?add(e.p[0],sub(e.p[1],e.p[0]),t):pol(e.c,e.r,(e.t==='C'?0:e.a0)+t*span(e));
-const trozo=(e,t0,t1)=>{const o={...clone(e)};delete o.id;delete o.ros;delete o.prof;if(e.t==='L'){o.p=[punto(e,t0),punto(e,t1)];return o}
+const trozo=(e,t0,t1)=>{const o={...clone(e)};delete o.id;delete o.ros;delete o.prof;delete o.lg;if(e.t==='L'){o.p=[punto(e,t0),punto(e,t1)];return o}
   const a=e.t==='C'?0:e.a0,s=span(e);o.t='A';o.a0=nz(a+t0*s);o.a1=nz(a+t1*s);return o};
 function cerca(e,p){ // punto más cercano
   if(e.t==='L'){return punto(e,Math.max(0,Math.min(1,par(e,p))))}
@@ -208,7 +208,7 @@ function chaflan(a,b,pa,pb,d1,d2){const k=empalme(a,b,pa,pb,0);if(!k)return null
 function recortar(e,p,otros){
   let ts=[];for(const o of otros)if('LCA'.includes(o.t))for(const q of inter(e,o))ts.push(par(e,q));
   const t=par(e,p);
-  if(e.t==='C'){ts=ts.map(x=>((x%1)+1)%1).sort((a,b)=>a-b);if(ts.length<2)return null;let i=ts.findIndex(x=>x>t);const hi=i<0?ts[0]:ts[i],lo=i<=0?ts[ts.length-1]:ts[i-1];const o=clone(e);delete o.id;delete o.ros;delete o.prof;o.t='A';o.a0=nz(hi*TAU);o.a1=nz(lo*TAU);return[o]}
+  if(e.t==='C'){ts=ts.map(x=>((x%1)+1)%1).sort((a,b)=>a-b);if(ts.length<2)return null;let i=ts.findIndex(x=>x>t);const hi=i<0?ts[0]:ts[i],lo=i<=0?ts[ts.length-1]:ts[i-1];const o=clone(e);delete o.id;delete o.ros;delete o.prof;delete o.lg;o.t='A';o.a0=nz(hi*TAU);o.a1=nz(lo*TAU);return[o]}
   ts=ts.filter(x=>x>1e-6&&x<1-1e-6).sort((a,b)=>a-b);if(!ts.length)return null;
   const lo=ts.filter(x=>x<t).pop(),hi=ts.find(x=>x>t),r=[];if(lo!==undefined)r.push(trozo(e,0,lo));if(hi!==undefined)r.push(trozo(e,hi,1));return r;
 }
@@ -219,7 +219,7 @@ function alargar(e,p,otros){
     else{const d=fin?t-1:-t;if(d>1e-6&&(m===null||d<m.d))m={d,q}}}
   if(!m)return null;const n=clone(e);if(e.t==='L')n.p[fin?1:0]=m.q;else n[fin?'a1':'a0']=nz(ang(e.c,m.q));return n;
 }
-function desfase(e,d,p){const n=clone(e);delete n.id;delete n.ros;delete n.prof;if(e.t==='L'){const u=uni(sub(e.p[1],e.p[0])),k=[-u[1],u[0]],s=(p[0]-e.p[0][0])*k[0]+(p[1]-e.p[0][1])*k[1]>=0?d:-d;n.p=e.p.map(q=>add(q,k,s));return n}if(e.t==='C'||e.t==='A'){n.r=e.r+(dist(p,e.c)>e.r?d:-d);return n.r>1e-6?n:null}return null}
+function desfase(e,d,p){const n=clone(e);delete n.id;delete n.ros;delete n.prof;delete n.lg;if(e.t==='L'){const u=uni(sub(e.p[1],e.p[0])),k=[-u[1],u[0]],s=(p[0]-e.p[0][0])*k[0]+(p[1]-e.p[0][1])*k[1]>=0?d:-d;n.p=e.p.map(q=>add(q,k,s));return n}if(e.t==='C'||e.t==='A'){n.r=e.r+(dist(p,e.c)>e.r?d:-d);return n.r>1e-6?n:null}return null}
 function arco3(a,b,c,la){const d=2*(a[0]*(b[1]-c[1])+b[0]*(c[1]-a[1])+c[0]*(a[1]-b[1]));if(Math.abs(d)<1e-9)return null;const q=p=>p[0]*p[0]+p[1]*p[1],o=[(q(a)*(b[1]-c[1])+q(b)*(c[1]-a[1])+q(c)*(a[1]-b[1]))/d,(q(a)*(c[0]-b[0])+q(b)*(a[0]-c[0])+q(c)*(b[0]-a[0]))/d];let x=ang(o,a),y=ang(o,b),z=ang(o,c);if(nz(y-x)>nz(z-x))[x,z]=[z,x];return A(o,dist(o,a),x,z,la)}
 Object.assign(G,{abre,deBloque,aBloque,TAU,nz,dist,add,sub,uni,ang,pol,L,C,A,span,ends,inArc,clone,xform,mover,girar,escalar,simetria,inter,par,punto,trozo,cerca,pip,area,caja,bbox,regiones,enCara,caraEn,semilla,num,textoCota,prims,dAEnt,empalme,chaflan,recortar,alargar,desfase,arco3});
 }
