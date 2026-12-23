@@ -40,8 +40,8 @@ function aristas({v,t},us){const n=t.length/3,P=i=>[v[i*3],v[i*3+1],v[i*3+2]],{N
   let b=[1/0,1/0,-1/0,-1/0];for(let i=0;i<v.length;i+=3){b[0]=Math.min(b[0],v[i]);b[1]=Math.min(b[1],v[i+1]);b[2]=Math.max(b[2],v[i]);b[3]=Math.max(b[3],v[i+1])}
   const G0=48,dx=(b[2]-b[0])/G0||1,dy=(b[3]-b[1])/G0||1,cel=Array.from({length:G0*G0},()=>[]),cl=x=>Math.max(0,Math.min(G0-1,x|0));
   for(let i=0;i<n;i++)if(N[i][2]>1e-5){const q=[0,1,2].map(k=>P(t[i*3+k])),xs=q.map(p=>p[0]),ys=q.map(p=>p[1]);for(let x=cl((Math.min(...xs)-b[0])/dx-.01);x<=cl((Math.max(...xs)-b[0])/dx+.01);x++)for(let y=cl((Math.min(...ys)-b[1])/dy-.01);y<=cl((Math.max(...ys)-b[1])/dy+.01);y++)cel[y*G0+x].push(q)}
-  const tapa=(x,y,z)=>{if(x<b[0]||x>b[2]||y<b[1]||y>b[3])return false;for(const[a,q,c]of cel[cl((y-b[1])/dy)*G0+cl((x-b[0])/dx)]){const d=(q[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(q[1]-a[1]);if(d<1e-12)continue;const s=((x-a[0])*(c[1]-a[1])-(c[0]-a[0])*(y-a[1]))/d,r=((q[0]-a[0])*(y-a[1])-(x-a[0])*(q[1]-a[1]))/d;if(s<0||r<0||s+r>1)continue;if(a[2]+s*(q[2]-a[2])+r*(c[2]-a[2])>z+2e-3)return true}return false};
-  const rec=new Map(),L=.01,larga=Math.max(b[2]-b[0],b[3]-b[1])/60;
+  const tapa=(x,y,z)=>{if(x<b[0]||x>b[2]||y<b[1]||y>b[3])return false;for(const[a,q,c]of cel[cl((y-b[1])/dy)*G0+cl((x-b[0])/dx)]){const d=(q[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(q[1]-a[1]);if(d<1e-12)continue;const s=((x-a[0])*(c[1]-a[1])-(c[0]-a[0])*(y-a[1]))/d,r=((q[0]-a[0])*(y-a[1])-(x-a[0])*(q[1]-a[1]))/d;if(s<0||r<0||s+r>1)continue;if(a[2]+s*(q[2]-a[2])+r*(c[2]-a[2])>z+.08)return true}return false};
+  const rec=new Map(),L=.002,larga=Math.max(b[2]-b[0],b[3]-b[1])/60;
   for(const y of ar){const[A,B]=y.c.map(i=>N[i]),viva=A[0]*B[0]+A[1]*B[1]+A[2]*B[2]<.9,apa=(A[2]>1e-4)!==(B[2]>1e-4);if(!viva&&!apa)continue;if(A[2]<-1e-4&&B[2]<-1e-4)continue;
     const p=P(y.a),q=P(y.b),d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<1e-4)continue;if(us&&Math.abs(p[us.i]-us.x)<1e-3&&Math.abs(q[us.i]-us.x)<1e-3)continue; // la separación entre mitades es un eje, no una arista
     const u=[(q[0]-p[0])/d,(q[1]-p[1])/d],k=Math.max(1,Math.ceil(d/larga));
@@ -57,17 +57,24 @@ Corte.aristas=aristas;
 /* qué se deja de pintar y qué se añade */
 const en=(b,c,t=.06)=>c[0]>=b[0]-t&&c[1]>=b[1]-t&&c[2]<=b[2]+t&&c[3]<=b[3]+t;
 Corte.activas=()=>{const d=App.doc,M=Corte.marcos(),r={M,vis:{},sinOc:{}};if(!M)return r;for(const k of S.ROL){const c=(d.cortes||{})[k];if(!M[k]||!c)continue;const v=App.proy&&App.proy.vistas[k];if(c.tipo!=='no'&&v)r.vis[k]=v;if(c.oc===false||(c.oc===undefined&&c.tipo!=='no'&&v))r.sinOc[k]=true}return r};
-Corte.oculta=(e,a)=>{const c=App.doc.capas[e.la];if(!a.M||!c||e.t==='D'||e.t==='T')return false;const con=c.con,oc=c.lt==='oculta';if(!con&&!oc&&e.t!=='H')return false;const b=G.bbox(e);
+Corte.oculta=(e,a)=>{const c=App.doc.capas[e.la];if(!a.M||!c||e.t==='D'||e.t==='T')return false;const con=c.con,oc=c.lt==='oculta';if(c.lt==='eje'&&e.t==='L')return(a.ejes||[]).some(l=>e.p.every(p=>Math.abs(p[l.i]-l.c)<.05&&p[1-l.i]>=l.s[0]-.01&&p[1-l.i]<=l.s[1]+.01));if(!con&&!oc&&e.t!=='H')return false;const b=G.bbox(e);
   for(const k of S.ROL){if(!a.M[k]||!en(a.M[k].b,b))continue;if(oc)return!!a.sinOc[k];if(a.vis[k])return true}return false};
-Corte.dibuja=a=>{const o=[],d=App.doc,k1=esc();if(!a.M)return o;let n=0;
-  for(const k of S.ROL){const v=a.vis[k];if(!v)continue;const c=d.cortes[k],f=a.M[k];o.push({t:'P',ps:v.ps,la:'cont'});if(c.tipo==='gen')continue;if(c.tipo==='medio'){const{us,vs}=plano(a.M,k,c),hz=c.lado==='arr'||c.lado==='aba',b=f.b,x=b[0]+us,y=b[1]+vs,[p,q]=hz?[[b[0]-4*k1,y],[b[2]+4*k1,y]]:[[x,b[1]-4*k1],[x,b[3]+4*k1]],i=hz?1:0;if(!d.ents.some(e=>e.t==='L'&&d.capas[e.la].lt==='eje'&&e.p.every(z=>Math.abs(z[i]-p[i])<.05)&&en(b,G.bbox(e),30)))o.push(G.L(p,q,d.capas.eje?'eje':'cont'))}if(v.loops.length)o.push({t:'H',loops:v.loops,g:3*k1,an:45,la:d.capas.ray?'ray':'cont'});
-    const X='ABC'[n++],la=d.capas.eje?'eje':'cont',{P,us}=plano(a.M,k,c),tx=(p,s)=>o.push({t:'T',p:[p],s,h:5*k1,rot:0,al:'c',la:d.capas.texto?'texto':'cont'});tx([(f.b[0]+f.b[2])/2,f.b[1]-11*k1],X+'-'+X);
+Corte.dibuja=a=>{const o=[],d=App.doc,k1=esc();if(!a.M)return o;let n=0;const rot=[];a.ejes=[];
+  for(const k of S.ROL){const v=a.vis[k];if(!v)continue;const c=d.cortes[k],f=a.M[k];o.push({t:'P',ps:v.ps,la:'cont'});if(c.tipo==='gen')continue;if(c.tipo==='medio'){const{us,vs}=plano(a.M,k,c),hz=c.lado==='arr'||c.lado==='aba',b=f.b,x=b[0]+us,y=b[1]+vs,[p,q]=hz?[[b[0]-4*k1,y],[b[2]+4*k1,y]]:[[x,b[1]-4*k1],[x,b[3]+4*k1]];o.push(G.L(p,q,d.capas.eje?'eje':'cont'))}if(v.loops.length)o.push({t:'H',loops:v.loops,g:3*k1,an:45,la:d.capas.ray?'ray':'cont'});
+    const X='ABC'[n++],la=d.capas.eje?'eje':'cont',{P,us}=plano(a.M,k,c),tx=(p,s)=>o.push({t:'T',p:[p],s,h:5*k1,rot:0,al:'c',la:d.capas.texto?'texto':'cont'});rot.push([f.b,X+'-'+X]);
     const ejm=c.tipo==='medio'&&(c.lado==='arr'||c.lado==='aba')?f.V:f.U,vale=r=>Corte.sirve(a.M,k,r)&&[ix(a.M[r].U),ix(a.M[r].V)].includes(ix(ejm)),h=c.v&&vale(c.v)?c.v:S.ROL.find(vale)||S.ROL.filter(r=>r!=='perfil'||!a.M.planta).find(r=>Corte.sirve(a.M,k,r))||S.ROL.find(r=>Corte.sirve(a.M,k,r));if(!h)continue;
     const hor=c.tipo==='medio'&&(c.lado==='arr'||c.lado==='aba'),g=a.M[h],iw=ix(f.W),iu=ix(hor?f.V:f.U),su=(hor?f.V:f.U)[iu],xy=m=>{const eu=ix(g.U),ev=ix(g.V);return[g.b[0]+(m[eu]-g.O[eu])*g.U[eu],g.b[1]+(m[ev]-g.O[ev])*g.V[ev]]},pt=(x,w)=>{const m=[0,0,0];m[iu]=x;m[iw]=w;return xy(m)};
     if(![ix(g.U),ix(g.V)].includes(iu)){continue}
     const s0=pt(0,P[iw]),s1=pt(a.M.dim[iu],P[iw]),u=G.uni(G.sub(s1,s0)),A=G.add(s0,u,-9*k1),B=G.add(s1,u,9*k1),mira=G.uni(G.sub(pt(0,0),pt(0,f.W[iw]))),ce=pt(P[iu],P[iw]);
     const flecha=q=>{const b=G.add(q,mira,-9*k1),e=G.add(q,mira,-.6*k1),nn=[-mira[1],mira[0]],m=G.add(e,mira,-3.5*k1);o.push({t:'P',la:'cont',gr:.35,ps:[{k:'l',pts:[b,m]},{k:'f',pts:[e,G.add(m,nn,1.1*k1),G.add(m,nn,-1.1*k1)]}]});tx(G.add(G.add(b,mira,-3.5*k1),[0,-2.5*k1]),X)},gr=(p,q)=>o.push({...G.L(p,q,'cont'),gr:.7});
     if(c.tipo==='total'){o.push(G.L(A,B,la));gr(A,G.add(A,u,6*k1));gr(B,G.add(B,u,-6*k1));flecha(A);flecha(B)}
-    else{const der=(c.lado!=='izq'&&c.lado!=='aba')===(su>0),E=der?B:A,s=der?-1:1;o.push(G.L(ce,E,la));gr(E,G.add(E,u,s*6*k1));gr(ce,G.add(ce,u,-s*4*k1));flecha(E)}}
+    else{const der=(c.lado!=='izq'&&c.lado!=='aba')===(su>0),E=der?B:A,s=der?-1:1;o.push(G.L(ce,E,la));gr(E,G.add(E,u,s*6*k1));flecha(E)}}
+  /* ejes que caen uno sobre otro (separación, línea de corte y los del usuario): se dibujan una sola vez, enteros */
+  if(d.capas.eje){const gen=o.filter(e=>e.t==='L'&&e.la==='eje'),fij=e=>Math.abs(e.p[0][1]-e.p[1][1])<.05?1:Math.abs(e.p[0][0]-e.p[1][0])<.05?0:-1,lin=[];for(const e of gen)o.splice(o.indexOf(e),1);
+    const mete=(e,solo)=>{const i=fij(e);if(i<0)return false;const c=e.p[0][i],s=[e.p[0][1-i],e.p[1][1-i]].sort((x,y)=>x-y);let l=lin.find(q=>q.i===i&&Math.abs(q.c-c)<.05&&s[0]<=q.s[1]+.5&&s[1]>=q.s[0]-.5);if(!l){if(solo)return false;lin.push({i,c,s});return true}l.s=[Math.min(l.s[0],s[0]),Math.max(l.s[1],s[1])];return true};
+    gen.sort((x,y)=>G.dist(...y.p)-G.dist(...x.p)).forEach(e=>mete(e));for(const e of visibles())if(e.t==='L'&&d.capas[e.la].lt==='eje')mete(e,true);
+    for(const l of lin)o.push(l.i?G.L([l.s[0],l.c],[l.s[1],l.c],'eje'):G.L([l.c,l.s[0]],[l.c,l.s[1]],'eje'));a.ejes=lin}
+  /* rótulos A-A debajo de su vista, apartados de las flechas de otros cortes */
+  for(const[b,s]of rot){const y=b[1]-11*k1,w=b[2]-b[0],m=(b[0]+b[2])/2,x=[0,-.25,.25,-.4,.4].map(q=>m+q*w).find(x=>!o.some(e=>{if(e.t==='H'||(e.t==='L'&&e.la==='eje'))return false;const c=G.bbox(e);return c[0]<x+10*k1&&c[2]>x-10*k1&&c[1]<y+6*k1&&c[3]>y-2*k1}))??m;o.push({t:'T',p:[[x,y]],s,h:5*k1,rot:0,al:'c',la:d.capas.texto?'texto':'cont'})}
   return o};
 }
