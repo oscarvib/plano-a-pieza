@@ -157,6 +157,15 @@ function solido(MF,ops,orig){
   }finally{for(const b of basura)try{b.delete()}catch{}}
 }
 const malla=m=>{const x=m.getMesh(),n=x.numProp,v=new Float32Array(x.vertProperties.length/n*3);for(let i=0;i<v.length/3;i++)for(let k=0;k<3;k++)v[i*3+k]=x.vertProperties[i*n+k];return{v,t:new Uint32Array(x.triVerts)}};
+/* Normales fiables: los triángulos finísimos que dejan las operaciones entre sólidos no tienen orientación propia;
+   toman la de la cara vecina por su lado más largo. Devuelve normales y aristas con sus dos caras. */
+function caras3D({v,t}){const n=t.length/3,N=new Array(n),fino=[],ar=new Map(),lg=new Int32Array(n),P=i=>[v[i*3],v[i*3+1],v[i*3+2]],cl=(a,b)=>a<b?a*4294967296+b:b*4294967296+a;
+  for(let i=0;i<n;i++){const I=[t[i*3],t[i*3+1],t[i*3+2]],[a,b,c]=I.map(P),u=[0,1,2].map(k=>b[k]-a[k]),w=[0,1,2].map(k=>c[k]-a[k]),m=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],l=Math.hypot(...m),L=[[a,b],[b,c],[c,a]].map(([p,q])=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])),k=L.indexOf(Math.max(...L));
+    lg[i]=k;N[i]=l>1e-12?m.map(x=>x/l):null;if(!(l/L[k]>.006))fino.push(i);
+    for(let j=0;j<3;j++){const y=cl(I[j],I[(j+1)%3]),z=ar.get(y);z?z.c.push(i):ar.set(y,{a:I[j],b:I[(j+1)%3],c:[i]})}}
+  const pend=new Set(fino);const toma=lado=>{let hay=false;for(const i of[...pend]){const js=lado?[0,1,2]:[lg[i]];for(const j of js){const z=ar.get(cl(t[i*3+j],t[i*3+(j+1)%3])),o=z.c.find(x=>x!==i&&!pend.has(x));if(o!==undefined){N[i]=N[o];pend.delete(i);hay=true;break}}}return hay};
+  while(pend.size&&(toma(false)||toma(true)));for(const i of pend)N[i]=N[i]||[0,0,1];
+  return{N,aristas:[...ar.values()].filter(z=>z.c.length===2)}}
 /* masa, c.d.g. e inercias en el c.d.g. ; mm, kg/m3 → kg, mm, kg·m2 */
 function masas({v,t},ro){
   let V=0,c=[0,0,0],q=[0,0,0,0,0,0],s=0;const P=i=>[v[i*3],v[i*3+1],v[i*3+2]];
@@ -168,6 +177,6 @@ function masas({v,t},ro){
   c=c.map(x=>x/V);const m=V*1e-9*ro,Q=(n,x,y)=>(q[n]-V*c[x]*c[y])*1e-15*ro,xx=Q(0,0,0),yy=Q(1,1,1),zz=Q(2,2,2);
   return{V,S:s,m,c,I:[yy+zz,xx+zz,xx+yy],P:[-Q(3,0,1),-Q(4,1,2),-Q(5,0,2)]};
 }
-Object.assign(S,{fija,designa,ROL,marcos,alturas,MARCO,contorno,detectar,vistas,solido,malla,masas,NOM});
+Object.assign(S,{caras3D,fija,designa,ROL,marcos,alturas,MARCO,contorno,detectar,vistas,solido,malla,masas,NOM});
 }
 if(typeof module!=='undefined')module.exports=S;

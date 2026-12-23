@@ -32,12 +32,13 @@ V3.haz=()=>{
 function muestra3(m,ar){if(!ren)return;
   const n=m.t.length,pos=new Float32Array(n*3),nor=new Float32Array(n*3),fn=[],mapa=new Map(),clave=i=>`${Math.round(m.v[i*3]*1e3)},${Math.round(m.v[i*3+1]*1e3)},${Math.round(m.v[i*3+2]*1e3)}`;
   for(let i=0;i<n;i+=3){const p=[0,1,2].map(k=>new T.Vector3().fromArray(m.v,m.t[i+k]*3)),v=new T.Vector3().crossVectors(p[1].clone().sub(p[0]),p[2].clone().sub(p[0]));fn.push(v);for(let k=0;k<3;k++){p[k].toArray(pos,(i+k)*3);const c=clave(m.t[i+k]);mapa.has(c)?mapa.get(c).push(i/3):mapa.set(c,[i/3])}}
-  const u=fn.map(v=>v.clone().normalize()),a=new T.Vector3();
+  const cn=S.caras3D(m).N,u=cn.map(v=>new T.Vector3(...v)),a=new T.Vector3();
   for(let i=0;i<n;i++){a.set(0,0,0);const f=i/3|0;for(const g of mapa.get(clave(m.t[i])))if(u[g].dot(u[f])>.8)a.add(fn[g]);a.normalize().toArray(nor,i*3)}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));
-  let gl=g;if(ar){gl=new T.BufferGeometry();gl.setAttribute('position',new T.BufferAttribute(ar.v,3));gl.setIndex(new T.BufferAttribute(ar.t,1))}
+  const gl=new T.BufferGeometry(),ml=ar||m,ce=S.caras3D(ml),li=[];for(const e of ce.aristas){const[a,b]=e.c.map(i=>ce.N[i]);if(a[0]*b[0]+a[1]*b[1]+a[2]*b[2]<.9)for(const i of[e.a,e.b])li.push(ml.v[i*3],ml.v[i*3+1],ml.v[i*3+2])}
+  gl.setAttribute('position',new T.BufferAttribute(new Float32Array(li),3));V3.lineas=()=>li.length/6;
   for(const o of[...grupo.children]){o.geometry.dispose();o.material.dispose()}grupo.clear();
-  grupo.add(new T.Mesh(g,new T.MeshStandardMaterial({color:tema.osc?0x8fa3e8:0xb9c4e6,roughness:.62,metalness:.12,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),new T.LineSegments(new T.EdgesGeometry(gl,25),new T.LineBasicMaterial({color:tema.osc?0xe9ecf8:0x0b0d14})));
+  grupo.add(new T.Mesh(g,new T.MeshStandardMaterial({color:tema.osc?0x8fa3e8:0xb9c4e6,roughness:.62,metalness:.12,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),new T.LineSegments(gl,new T.LineBasicMaterial({color:tema.osc?0xe9ecf8:0x0b0d14})));
   const c=new T.Vector3((rmin[0]+rmax[0])/2,(rmin[1]+rmax[1])/2,(rmin[2]+rmax[2])/2),r=Math.max(1,Math.hypot(...[0,1,2].map(i=>rmax[i]-rmin[i]))/2),firma=[...rmin,...rmax].map(x=>x.toFixed(1)).join();
   rad=r;cen=c;if(firma!==ult){ult=firma;V3.vista(V3.dir||'iso')}else redraw()}
 V3.vista=k=>{if(!ren||!cen)return;V3.dir=k;const d={iso:[-1,-1.35,.95],fr:[0,-1,0],pl:[0,0,1],pe:[-1,0,0]}[k];cam.up.set(0,k==='pl'?1:0,k==='pl'?0:1);cam.position.copy(cen).addScaledVector(new T.Vector3(...d).normalize(),rad*20);cam.near=rad*.1;cam.far=rad*60;cam.lookAt(cen);cam.alto=rad*1.12;const w=$('w3').clientWidth/$('w3').clientHeight;if(w<1)cam.alto/=w;V3.tam()};

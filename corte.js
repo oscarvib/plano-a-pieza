@@ -24,15 +24,14 @@ Corte.calcula=(MF,s,doc,M,manual)=>{const sal={vistas:{},avisos:[]},cs=doc.corte
       sal.vistas[k]={loops,ps:aristas(S.malla(q),c.tipo==='medio'?us:null).map(l=>({k:'l',pts:l.map(p=>[p[0]+f.b[0],p[1]+f.b[1]])}))}}
     return sal}finally{for(const b of ba)try{b.delete()}catch{}}};
 /* aristas vivas y contornos aparentes que se ven mirando desde +z */
-function aristas({v,t},us){const n=t.length/3,N=[],P=i=>[v[i*3],v[i*3+1],v[i*3+2]],ar=new Map();
-  for(let i=0;i<n;i++){const a=P(t[i*3]),b=P(t[i*3+1]),c=P(t[i*3+2]),u=[0,1,2].map(k=>b[k]-a[k]),w=[0,1,2].map(k=>c[k]-a[k]),m=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],l=Math.hypot(...m)||1;N.push(m.map(x=>x/l));for(let k=0;k<3;k++){const p=t[i*3+k],q=t[i*3+(k+1)%3],y=p<q?p+'_'+q:q+'_'+p,z=ar.get(y);z?z.push(i):ar.set(y,[i])}}
+function aristas({v,t},us){const n=t.length/3,P=i=>[v[i*3],v[i*3+1],v[i*3+2]],{N,aristas:ar}=S.caras3D({v,t});
   let b=[1/0,1/0,-1/0,-1/0];for(let i=0;i<v.length;i+=3){b[0]=Math.min(b[0],v[i]);b[1]=Math.min(b[1],v[i+1]);b[2]=Math.max(b[2],v[i]);b[3]=Math.max(b[3],v[i+1])}
   const G0=48,dx=(b[2]-b[0])/G0||1,dy=(b[3]-b[1])/G0||1,cel=Array.from({length:G0*G0},()=>[]),cl=x=>Math.max(0,Math.min(G0-1,x|0));
   for(let i=0;i<n;i++)if(N[i][2]>1e-5){const q=[0,1,2].map(k=>P(t[i*3+k])),xs=q.map(p=>p[0]),ys=q.map(p=>p[1]);for(let x=cl((Math.min(...xs)-b[0])/dx-.01);x<=cl((Math.max(...xs)-b[0])/dx+.01);x++)for(let y=cl((Math.min(...ys)-b[1])/dy-.01);y<=cl((Math.max(...ys)-b[1])/dy+.01);y++)cel[y*G0+x].push(q)}
   const tapa=(x,y,z)=>{if(x<b[0]||x>b[2]||y<b[1]||y>b[3])return false;for(const[a,q,c]of cel[cl((y-b[1])/dy)*G0+cl((x-b[0])/dx)]){const d=(q[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(q[1]-a[1]);if(d<1e-12)continue;const s=((x-a[0])*(c[1]-a[1])-(c[0]-a[0])*(y-a[1]))/d,r=((q[0]-a[0])*(y-a[1])-(x-a[0])*(q[1]-a[1]))/d;if(s<0||r<0||s+r>1)continue;if(a[2]+s*(q[2]-a[2])+r*(c[2]-a[2])>z+2e-3)return true}return false};
   const rec=new Map(),L=.01,larga=Math.max(b[2]-b[0],b[3]-b[1])/60;
-  for(const[y,f]of ar){if(f.length!==2)continue;const[A,B]=f.map(i=>N[i]),viva=A[0]*B[0]+A[1]*B[1]+A[2]*B[2]<.9,apa=(A[2]>1e-4)!==(B[2]>1e-4);if(!viva&&!apa)continue;if(A[2]<-1e-4&&B[2]<-1e-4)continue;
-    const[p,q]=y.split('_').map(i=>P(+i)),d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<1e-4)continue;if(us!==null&&Math.abs(p[0]-us)<1e-3&&Math.abs(q[0]-us)<1e-3)continue;
+  for(const y of ar){const[A,B]=y.c.map(i=>N[i]),viva=A[0]*B[0]+A[1]*B[1]+A[2]*B[2]<.9,apa=(A[2]>1e-4)!==(B[2]>1e-4);if(!viva&&!apa)continue;if(A[2]<-1e-4&&B[2]<-1e-4)continue;
+    const p=P(y.a),q=P(y.b),d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<1e-4)continue;if(us!==null&&Math.abs(p[0]-us)<1e-3&&Math.abs(q[0]-us)<1e-3)continue;
     const u=[(q[0]-p[0])/d,(q[1]-p[1])/d],k=Math.max(1,Math.ceil(d/larga));
     for(let i=0;i<k;i++){const m=(i+.5)/k,x=p[0]+(q[0]-p[0])*m,yy=p[1]+(q[1]-p[1])*m,z=p[2]+(q[2]-p[2])*m;if(tapa(x-u[1]*L,yy+u[0]*L,z)&&tapa(x+u[1]*L,yy-u[0]*L,z))continue;
       let e=[u[0],u[1]];if(e[0]<-1e-9||(Math.abs(e[0])<1e-9&&e[1]<0))e=[-e[0],-e[1]];const o=-e[1]*p[0]+e[0]*p[1],key=Math.round(Math.atan2(e[1],e[0])*2e3)+'|'+Math.round(o*100),w=i=>p[0]+(q[0]-p[0])*i/k,h=i=>p[1]+(q[1]-p[1])*i/k,s=[w(i)*e[0]+h(i)*e[1],w(i+1)*e[0]+h(i+1)*e[1]].sort((a,b)=>a-b);
