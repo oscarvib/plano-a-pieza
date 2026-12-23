@@ -11,7 +11,7 @@ const esc=()=>1/(App.doc.hoja.esc||1);
 
 /* ---- historial ---- */
 const Hist={p:[],f:[],ult:''};
-function guardarHist(){const s=JSON.stringify(App.doc);if(s===Hist.ult)return;if(Hist.ult)Hist.p.push(Hist.ult);if(Hist.p.length>100)Hist.p.shift();Hist.f=[];Hist.ult=s;cambio()}
+function guardarHist(){if(App.doc.modo==='vistas'){try{App.reg=null;S.fija(App.doc,regs())}catch(e){console.error(e)}}const s=JSON.stringify(App.doc);if(s===Hist.ult)return;if(Hist.ult)Hist.p.push(Hist.ult);if(Hist.p.length>100)Hist.p.shift();Hist.f=[];Hist.ult=s;cambio()}
 function cambio(){App.rev++;App.reg=null;try{localStorage.setItem('plano-a-pieza',Hist.ult)}catch{}pinta();paneles();if(window.V3)V3.pide()}
 function pon(s){App.doc=JSON.parse(s);Hist.ult=s;App.sel.clear();cambio()}
 const deshacer=()=>{if(Cmd.g)return Cmd.cancela();if(Hist.p.length){Hist.f.push(Hist.ult);pon(Hist.p.pop())}};

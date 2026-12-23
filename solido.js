@@ -8,19 +8,47 @@ const contorno=doc=>doc.ents.filter(e=>'LCA'.includes(e.t)&&doc.capas[e.la]?.con
 const junta=(v)=>{v.sort((a,b)=>a[0]-b[0]);const o=[];for(const i of v){const u=o[o.length-1];if(u&&i[0]<=u[1]+TOL)u[1]=Math.max(u[1],i[1]);else o.push([...i])}return o};
 const cruza=(a,b)=>{const o=[];for(const x of a)for(const y of b){const l=Math.max(x[0],y[0]),h=Math.min(x[1],y[1]);if(h-l>TOL)o.push([l,h])}return o};
 
-function detectar(doc,reg){
-  const sil=reg.siluetas.filter(s=>!s.padre).map(s=>({s,b:s.bb,w:s.bb[2]-s.bb[0],h:s.bb[3]-s.bb[1]})).sort((a,b)=>b.s.area-a.s.area).slice(0,24);
-  const ig=(a,b)=>Math.abs(a-b)<=Math.max(TOL,.002*Math.max(a,b));let m=null;
-  for(const a of sil)for(const p of[null,...sil])for(const q of[null,...sil]){
-    if((!p&&!q)||p===a||q===a||(p&&p===q))continue;let n=0,pt=0,dd=null,lado='izq',diff=0;
-    if(p){if(!ig(p.w,a.w)||Math.abs(p.b[0]-a.b[0])>TOL)continue;if(p.b[3]<=a.b[1]+TOL)dd=1;else if(p.b[1]>=a.b[3]-TOL)dd=3;else continue;n++;if(dd===(doc.diedro||1))pt=.5}
-    if(q){if(!ig(q.h,a.h)||Math.abs(q.b[1]-a.b[1])>TOL)continue;const der=q.b[0]>=a.b[2]-TOL,izq=q.b[2]<=a.b[0]+TOL;if(!der&&!izq)continue;
-      const sis=dd||doc.diedro||1;lado=(sis===1)===der?'izq':'der';n++;if(p&&!ig(q.w,p.h))continue}
+/* Las vistas reconocidas quedan fijas en doc.vs={alzado,planta,perfil}: {ids de sus líneas, caja} o {no:true} si el usuario la descarta.
+   Se siguen por sus líneas aunque se muevan o cambien de medida; un contorno nuevo solo puede ocupar un hueco libre. */
+const ROL=['alzado','planta','perfil'];
+const tops=reg=>reg.siluetas.filter(s=>!s.padre);
+const idsDe=(doc,s)=>contorno(doc).filter(e=>{const b=G.bbox(e);return b[0]>=s.bb[0]-TOL&&b[1]>=s.bb[1]-TOL&&b[2]<=s.bb[2]+TOL&&b[3]<=s.bb[3]+TOL}).map(e=>e.id);
+function sigue(doc,reg){const r={},vs=doc.vs||{},sil=tops(reg),de=new Map(sil.map(s=>[s,new Set(idsDe(doc,s))]));
+  for(const k of ROL){const v=vs[k];if(!v||v.no)continue;let m=null,n=0;for(const s of sil){const c=v.ids.filter(i=>de.get(s).has(i)).length;if(c>n){n=c;m=s}}
+    if(!m)for(const s of sil){const a=s.bb,b=v.bb,x=Math.min(a[2],b[2])-Math.max(a[0],b[0]),y=Math.min(a[3],b[3])-Math.max(a[1],b[1]);if(x>0&&y>0&&x*y>.5*Math.max((a[2]-a[0])*(a[3]-a[1]),(b[2]-b[0])*(b[3]-b[1])))m=s}
+    r[k]=m}
+  return r}
+function busca(doc,reg){
+  const med=s=>s&&({s,b:s.bb,w:s.bb[2]-s.bb[0],h:s.bb[3]-s.bb[1]}),vs=doc.vs||{},fij=sigue(doc,reg),usadas=ROL.map(k=>fij[k]).filter(Boolean),avisos=[];
+  const juntas=new Set(usadas).size<usadas.length;
+  if(juntas)return{m:null,juntas,fij,avisos:['Hay líneas de contorno que unen dos vistas; de momento no las cuento. Pasa las líneas de proyección a la capa Auxiliar.']};
+  const libres=tops(reg).filter(s=>!usadas.includes(s)).map(med).sort((a,b)=>b.s.area-a.s.area).slice(0,24);
+  const ops=k=>vs[k]&&vs[k].no?[]:fij[k]?[med(fij[k])]:libres;
+  const ig=(a,b)=>Math.abs(a-b)<=Math.max(TOL,.002*Math.max(a,b)),dda=doc.diedro||1;let m=null;
+  for(const a of ops('alzado'))for(const p of[null,...ops('planta')])for(const q of[null,...ops('perfil')]){
+    if((!p&&!q)||p===a||q===a||(p&&p===q))continue;let n=0,pt=0,dd=null,lado='izq';
+    const fa=a.s===fij.alzado;
+    if(p){const f=fa&&p.s===fij.planta;if(!ig(p.w,a.w)||(!f&&Math.abs(p.b[0]-a.b[0])>TOL))continue;if(p.b[3]<=a.b[1]+TOL)dd=1;else if(p.b[1]>=a.b[3]-TOL)dd=3;else if(f)dd=dda;else continue;n+=f?1.2:1;if(dd===dda)pt+=.5}
+    if(q){const f=fa&&q.s===fij.perfil;if(!ig(q.h,a.h)||(!f&&Math.abs(q.b[1]-a.b[1])>TOL))continue;const der=q.b[0]>=a.b[2]-TOL,izq=q.b[2]<=a.b[0]+TOL;if(!der&&!izq&&!f)continue;
+      const sis=dd||dda;lado=(sis===1)===(der||!izq)?'izq':'der';n+=f?1.2:1;if(der)pt+=.25;if(p&&!ig(q.w,p.h))continue}
     const ar=a.s.area+(p?p.s.area:0)+(q?q.s.area:0);
-    n+=pt;if(!m||n>m.n||(n===m.n&&ar>m.ar+1e-6))m={n,ar,alzado:a.b,planta:p&&p.b,perfil:q&&q.b,diedro:dd||doc.diedro||1,lado};
+    n+=pt;if(!m||n>m.n+1e-9||(Math.abs(n-m.n)<1e-9&&ar>m.ar+1e-6))m={n,ar,alzado:a.b,planta:p&&p.b,perfil:q&&q.b,diedro:dd||dda,lado,sil:{alzado:a.s,planta:p&&p.s,perfil:q&&q.s}};
   }
-  return m;
-}
+  /* por qué no se usa una vista fijada, o un contorno que casi encaja */
+  const A=med((m&&m.sil.alzado)||fij.alzado),P=med((m&&m.sil.planta)||fij.planta),N=v=>G.num(v),dif=(que,x,y)=>`${que}: ${x}. No la uso hasta que ${y}.`;
+  if(A)for(const k of['planta','perfil']){if(vs[k]&&vs[k].no)continue;if(m&&m.sil[k])continue;const f=med(fij[k]);
+    const prueba=(o,que)=>{if(k==='planta'){if(!ig(o.w,A.w))return dif(que,`mide ${N(o.w)} de ancho y el alzado ${N(A.w)}`,'midan lo mismo');if(Math.abs(o.b[0]-A.b[0])>TOL)return dif(que,`está desplazada ${N(Math.abs(o.b[0]-A.b[0]))} respecto al alzado`,'estén alineadas')}
+      else{if(!ig(o.h,A.h))return dif(que,`mide ${N(o.h)} de alto y el alzado ${N(A.h)}`,'midan lo mismo');if(P&&!ig(o.w,P.h))return dif(que,`mide ${N(o.w)} de ancho y la planta ${N(P.h)} de fondo`,'midan lo mismo');if(Math.abs(o.b[1]-A.b[1])>TOL)return dif(que,`está desplazado ${N(Math.abs(o.b[1]-A.b[1]))} respecto al alzado`,'estén alineados').replace('No la uso','No lo uso')}return null};
+    if(f){const t=prueba(f,NOM[k]);if(t)avisos.push(t);continue}
+    if(vs[k])continue; // fijada, pero ahora mismo sin contorno cerrado
+    for(const o of libres){if(m&&ROL.some(r=>m.sil[r]===o.s))continue;const cx=(o.b[0]+o.b[2])/2,cy=(o.b[1]+o.b[3])/2;if(o.s.area<.04*A.s.area)continue;
+      if(k==='planta'?(cx>A.b[0]&&cx<A.b[2]&&(o.b[3]<=A.b[1]||o.b[1]>=A.b[3])):(cy>A.b[1]&&cy<A.b[3]&&(o.b[0]>=A.b[2]||o.b[2]<=A.b[0]))){const t=prueba(o,`El contorno que parece ${k==='planta'?'la planta':'el perfil'}`);if(t){avisos.push(t.replace('No lo uso','No la uso').replace('No la uso','No lo uso'));break}}}}
+  for(const k of ROL)if(vs[k]&&!vs[k].no&&!fij[k])avisos.push(`${NOM[k]}: su contorno no está cerrado o lo has borrado.`);
+  return{m,fij,avisos}}
+const detectar=(doc,reg)=>busca(doc,reg).m;
+/* guarda qué contorno es cada vista. Se llama al terminar cada orden */
+function fija(doc,reg){const{m,fij}=busca(doc,reg);if(!m&&!doc.vs)return;const vs=doc.vs={...(doc.vs||{})};for(const k of ROL){const s=(m&&m.sil[k])||fij[k];if(s&&!(vs[k]&&vs[k].no)&&new Set(ROL.map(r=>fij[r]).filter(Boolean)).size===ROL.filter(r=>fij[r]).length)vs[k]={...(vs[k]||{}),ids:idsDe(doc,s),bb:s.bb}}}
+function designa(doc,reg,k,p){const s=tops(reg).filter(s=>G.pip(s.outer,p)).sort((a,b)=>a.area-b.area)[0];if(!s)return false;const f=sigue(doc,reg),vs=doc.vs={...(doc.vs||{})};for(const r of ROL)if(r!==k&&f[r]===s)delete vs[r];vs[k]={ids:idsDe(doc,s),bb:s.bb,man:true};return true}
 /* marcos 3D: P=O+(x-b0)U+(y-b1)V+wW ; x=ancho, y=fondo (0=delante), z=alto */
 function marcos(v){
   const L=v.alzado[2]-v.alzado[0],H=v.alzado[3]-v.alzado[1],D=v.planta?v.planta[3]-v.planta[1]:v.perfil[2]-v.perfil[0];
@@ -32,10 +60,11 @@ function marcos(v){
 }
 const aM=(f,p)=>[0,1,2].map(i=>f.O[i]+(p[0]-f.b[0])*f.U[i]+(p[1]-f.b[1])*f.V[i]);
 const eje=v=>v.findIndex(x=>x);
-function vistas(doc,reg){
-  const v=doc.vistas&&doc.vistas.alzado?doc.vistas:detectar(doc,reg);
-  if(!v)return{error:'No encuentro dos vistas alineadas. La planta debe tener el mismo ancho que el alzado y estar justo encima o debajo; el perfil, la misma altura y a un lado.'};
-  const M=marcos(v),ops=[],avisos=[],nom=Object.keys(NOM).filter(k=>M[k]);
+function vistas(doc,reg,rep){
+  const bu=busca(doc,reg),v=bu.m;
+  if(bu.juntas&&!rep){const ids=new Set(ROL.flatMap(k=>doc.vs[k]&&doc.vs[k].ids||[])),r=vistas(doc,G.regiones(contorno(doc).filter(e=>ids.has(e.id))),true);if(!r.error)r.avisos.unshift(...bu.avisos);return r}
+  if(!v)return{fij:bu.fij,error:bu.avisos.length?bu.avisos.join(' '):'No encuentro dos vistas alineadas. La planta debe tener el mismo ancho que el alzado y estar justo encima o debajo; el perfil, la misma altura y a un lado.'};
+  const M=marcos(v),ops=[],avisos=[...bu.avisos],nom=Object.keys(NOM).filter(k=>M[k]);
   const dentro=(b,q)=>q[0]>=b[0]-TOL&&q[1]>=b[1]-TOL&&q[2]<=b[2]+TOL&&q[3]<=b[3]+TOL;
   const info={};
   for(const k of nom){const f=M[k];info[k]={sil:reg.siluetas.filter(s=>!s.padre&&dentro(f.b,s.bb)),caras:reg.caras.filter(c=>dentro(f.b,c.bb)),seg:[],hat:doc.ents.filter(e=>e.t==='H'&&dentro(f.b,G.bbox(e)))};
@@ -73,7 +102,7 @@ function vistas(doc,reg){
     }
     let n=0;for(const[c,h]of tope)if(h<f.wm-TOL){ops.push({id:'t'+k[1]+':'+c.bb.map(x=>x.toFixed(1)).join(','),nom:`Rebaje a ${G.num(h)}`,vista:k,modo:'resta',caras:[{outer:c.outer,holes:c.holes}],f,w0:h,w1:f.wm});n++}
   }
-  return{v,M,ops,avisos};
+  return{v,M,ops,avisos,fij:bu.fij};
 }
 
 /* ---- ejecución ---- */
@@ -116,6 +145,6 @@ function masas({v,t},ro){
   c=c.map(x=>x/V);const m=V*1e-9*ro,Q=(n,x,y)=>(q[n]-V*c[x]*c[y])*1e-15*ro,xx=Q(0,0,0),yy=Q(1,1,1),zz=Q(2,2,2);
   return{V,S:s,m,c,I:[yy+zz,xx+zz,xx+yy],P:[-Q(3,0,1),-Q(4,1,2),-Q(5,0,2)]};
 }
-Object.assign(S,{marcos,alturas,MARCO,contorno,detectar,vistas,solido,malla,masas,NOM});
+Object.assign(S,{fija,designa,ROL,marcos,alturas,MARCO,contorno,detectar,vistas,solido,malla,masas,NOM});
 }
 if(typeof module!=='undefined')module.exports=S;

@@ -5,6 +5,7 @@ Dibujo mecánico 2D que se levanta a 3D, en el navegador y sin instalar nada.
 - Desde alzado, planta y perfil alineados, por extrusión o por revolución
 - Cotas que mandan: al cambiar una medida se mueve el dibujo y el 3D
 - Proyección entre vistas: fija la línea discontinua con Mayús y engancha otro punto
+- Las vistas reconocidas quedan fijas, y se puede elegir a mano cuál es cada una
 - Taladros pasantes o ciegos, con punta de 120°
 - Roscas métricas ISO en agujeros y ejes, con símbolo en el plano y hélice en 3D
 - Masa, centro de gravedad e inercias

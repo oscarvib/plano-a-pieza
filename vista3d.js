@@ -58,6 +58,9 @@ $('corte').addEventListener('change',e=>{$('corteV').hidden=e.target.value==='';
 function pan3(){const d=App.doc,r=App.res3||{lista:[]},k=[];
   k.push(elige('Cómo',d.modo,[['vistas','Desde las vistas'],['manual','Con operaciones mías']],v=>d.modo=v));
   if(d.modo==='vistas')k.push(elige('Sistema',(r.v&&r.v.diedro)||d.diedro,[[1,'Primer diedro (europeo)'],[3,'Tercer diedro']],v=>d.diedro=+v));
+  if(d.modo==='vistas'){const vs=d.vs||{},u=r.v&&r.v.sil||{};k.push(h('div',{className:'op'},...S.ROL.map(q=>{const s=u[q],b=s&&s.bb,no=vs[q]&&vs[q].no;return h('div',{className:'cab'},h('span',{},h('strong',{style:'font-weight:600'},S.NOM[q]+' '),h('small',{},b?`${G.num(b[2]-b[0])} × ${G.num(b[3]-b[1])}`:no?'no se usa':vs[q]?'no encaja':'sin elegir')),
+      h('button',{style:'min-height:32px;padding:0 8px;border:1px solid var(--linea)',title:'Pincha dentro de su contorno en el plano',onclick:()=>{mem.rol=q;Cmd.lanza('vista')}},b?'Cambiar':'Elegir'),(b||vs[q])&&!no&&q!=='alzado'?h('button',{title:'No usar esta vista','aria-label':'No usar '+S.NOM[q],style:'min-width:32px;min-height:32px',onclick:()=>{d.vs={...vs,[q]:{no:true}};guardarHist()}},'✕'):null)}),
+      h('button',{style:'min-height:32px;justify-self:start;color:var(--azt);padding:0',onclick:()=>{delete d.vs;Hist.ult&&guardarHist()}},'Volver a reconocerlas')))}
   k.push(h('div',{className:'fila'},h('button',{className:'bt pr',onclick:()=>Cmd.lanza('extruir')},'Extruir'),h('button',{className:'bt pr',onclick:()=>Cmd.lanza('revolucionar')},'Revolucionar')));
   if((r.lista||[]).some(o=>o.rosca))k.push(elige('Roscas',d.ros3||'real',[['real','Hélice real'],['simple','Lisas, solo en el plano']],v=>d.ros3=v));
   if(r.error)k.push(h('p',{className:'nota err'},r.error));for(const a of r.avisos||[])k.push(h('p',{className:'nota'},a));

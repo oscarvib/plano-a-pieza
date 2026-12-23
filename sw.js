@@ -1,5 +1,5 @@
 /* Con conexión, siempre la última versión; sin conexión, la copia guardada */
-const C='plano-a-pieza-9',F=['./','index.html','three.min.js','manifold.js','geo.js','solido.js','taladro.js','rosca.js','ejemplos.js','medidas.js','app.js','ordenes.js','vista3d.js','ficheros.js','paso.js','inicio.js','manifest.webmanifest','icono-192.png','icono-512.png'];
+const C='plano-a-pieza-10',F=['./','index.html','three.min.js','manifold.js','geo.js','solido.js','taladro.js','rosca.js','ejemplos.js','medidas.js','app.js','ordenes.js','vista3d.js','ficheros.js','paso.js','inicio.js','manifest.webmanifest','icono-192.png','icono-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('plano-a-pieza-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||!e.request.url.startsWith(self.registration.scope))return;
