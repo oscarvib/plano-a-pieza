@@ -78,7 +78,8 @@ Rosca.cortes=(doc,reg,lista)=>{const r={quita:new Map(),de:new Map(),si:new Map(
   return r};
 /* aristas ocultas y ejes de cualquier hueco en las vistas donde nadie los ha dibujado */
 Rosca.ocultas=(doc,reg,lista,cor)=>{const o=[],{M,huecos}=Rosca.huecos(doc,reg,lista);if(!M)return o;const ya=(l,a,b)=>l.some(x=>x.t==='L'&&(G.dist(x.p[0],a)<.02&&G.dist(x.p[1],b)<.02||G.dist(x.p[0],b)<.02&&G.dist(x.p[1],a)<.02));
-  for(const h of huecos){const b=M[h.vista].b,de=doc.ents.filter(x=>x.t==='L'&&doc.capas[x.la]&&en(b,G.bbox(x),12));
+  for(const h of huecos){if(cor.secc&&cor.secc.has(h.vista)&&!cor.cortes.has(h.id+'|'+h.vista))continue; // el corte no pasa por él
+    const b=M[h.vista].b,de=doc.ents.filter(x=>x.t==='L'&&doc.capas[x.la]&&en(b,G.bbox(x),12));
     if(h.red){const[p,q]=h.eje,u=G.uni(G.sub(q,p)),a=G.add(p,u,-4),c=G.add(q,u,4);if(!de.some(x=>doc.capas[x.la].lt==='eje'&&paralela(x,p,q))&&!ya(o,a,c))o.push(G.L(a,c,doc.capas.eje?'eje':'oculta'))}
     if(h.ros||h.ciego||cor.cortes.has(h.id+'|'+h.vista))continue; // estos ya tienen su propio dibujo
     for(const[p,q]of h.lados)if(!de.some(x=>(doc.capas[x.la].con||doc.capas[x.la].lt==='oculta')&&paralela(x,p,q))&&!ya(o,p,q))o.push(G.L(p,q,'oculta'))}
@@ -97,6 +98,8 @@ Rosca.enVistas=(doc,reg,lista,cor)=>{const o=[];if(!doc.ents.some(e=>(e.ros||e.p
         ['w0','w1'].forEach((n,j)=>{if(Math.abs(z[j]-hz[j])>.01)o.push({...G.L(v.pt(c-q.d/2,z[j]),v.pt(c+q.d/2,z[j]),la),gr:corte||q.k==='ext'?.5:undefined})})}}}
   return o};
 /* círculos cuyo centro cae en el plano de corte de una vista: se dibujan como cortados */
+/* taladros y roscas por los que pasa la línea de un corte quebrado */
+Rosca.enLinea=(doc,M,k,c)=>{const tr=Corte.tramos(M,k,c);if(!tr)return[];const f=M[k],D=Corte.vert(M,k,c)?f.V:f.U,is=ix(D),iw=ix(f.W);return doc.ents.filter(e=>{if(e.t!=='C'||!doc.capas[e.la].con)return false;const L=lados(M,e);if(!L||L.k===k||L.iw===iw)return false;const t=(L.c[is]-f.O[is])*D[is],w=(L.c[iw]-f.O[iw])*f.W[iw];return tr.some(q=>t>=q.a&&t<=q.b&&Math.abs(q.w-w)<.05)}).map(e=>e.id)};
 Rosca.enPlano=(doc,M,k,pos)=>doc.ents.filter(e=>{if(e.t!=='C'||!doc.capas[e.la].con)return false;const L=lados(M,e);return L&&L.k!==k&&ix(M[L.k].W)!==ix(M[k].W)&&Math.abs(L.c[ix(M[k].W)]-pos)<.05}).map(e=>e.id);
 /* al roscar un taladro ya dibujado, lleva sus aristas de las otras vistas a la broca nueva */
 Rosca.ajusta=(doc,reg,es)=>{const M=entorno(doc,reg);if(!M)return;const mov=new Map();

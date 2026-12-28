@@ -7,7 +7,7 @@ Dibujo mecánico 2D que se levanta a 3D, en el navegador y sin instalar nada.
 - Cotas que mandan: al cambiar una medida se mueve el dibujo y el 3D
 - Proyección entre vistas: fija la línea discontinua con Mayús y engancha otro punto
 - Las vistas reconocidas quedan fijas, y se puede elegir a mano cuál es cada una
-- Vistas en corte total o medio, sacadas del sólido, con control de líneas ocultas
+- Vistas en corte total, medio o quebrado (siguiendo una línea por agujeros a distintas alturas), sacadas del sólido, con control de líneas ocultas
 - Bloques: carga un DXF o parte del dibujo como un solo objeto, con escala, giro y punto de inserción
 - Medidas vinculadas: al dibujar se para en diámetros y longitudes que ya existen
 - Cotas que se alinean entre sí al colocarlas

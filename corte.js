@@ -3,7 +3,7 @@
 const Corte={};
 {
 const ix=v=>v.findIndex(x=>x),aM=(f,p)=>[0,1,2].map(i=>f.O[i]+(p[0]-f.b[0])*f.U[i]+(p[1]-f.b[1])*f.V[i]);
-Corte.TIPOS=[['no','Como está dibujada'],['gen','Redibujada desde el 3D'],['total','Corte total'],['medio','Medio corte']];
+Corte.TIPOS=[['no','Como está dibujada'],['gen','Redibujada desde el 3D'],['total','Corte total'],['medio','Medio corte'],['queb','Corte quebrado (por una línea)']];
 Corte.marcos=()=>{const r=App.res3;if(r&&r.M)return r.M;const v=S.detectar(App.doc,regs());return v&&S.marcos(v)};
 Corte.vistaDe=(M,p)=>{let m=null;for(const k of S.ROL){if(!M[k])continue;const b=M[k].b,d=Math.hypot(Math.max(b[0]-p[0],0,p[0]-b[2]),Math.max(b[1]-p[1],0,p[1]-b[3]));if(!m||d<m.d)m={k,d}}return m&&m.k};
 Corte.sirve=(M,k,v)=>v!==k&&M[v]&&[ix(M[v].U),ix(M[v].V)].includes(ix(M[k].W));
@@ -23,6 +23,21 @@ Corte.cuarto=(MF,s,doc,M,manual)=>{const b=s.boundingBox(),cs=doc.cortes||{},ba=
   const c=k?cs[k]:{tipo:'medio',lado:'izq'};k=k||'alzado';const f=M[k],{w0,us,vs}=plano(M,k,c),e=mitad(c,us,vs,R),O=f.O;
   return s.subtract(g(g(g(MF.Manifold.cube([2*R,2*R,R])).translate([e[0],e[1],w0])).transform([...f.U,0,...f.V,0,...f.W,0,O[0]+off[0],O[1]+off[1],O[2]+off[2],1])))}finally{for(const x of ba)try{x.delete()}catch{}}};
 Corte.plano=plano;
+/* ---- corte quebrado: planos paralelos siguiendo una línea dibujada en otra vista ----
+   c.pts son los puntos pinchados en la vista c.vq; entre dos que no están a la misma altura se pone un salto a mitad de camino */
+Corte.pasos=(pts,e)=>{const o=[pts[0]],n=1-e;for(let i=1;i<pts.length;i++){const a=o[o.length-1],b=pts[i];if(Math.abs(a[e]-b[e])>.01&&Math.abs(a[n]-b[n])>.01){const m=(a[e]+b[e])/2,p=[0,0],q=[0,0];p[e]=q[e]=m;p[n]=a[n];q[n]=b[n];o.push(p,q)}o.push(b)}return o};
+/* ¿la dirección de la línea coincide con la vertical de la vista cortada? */
+Corte.vert=(M,k,c)=>c.tipo==='medio'?c.lado==='arr'||c.lado==='aba':c.tipo==='queb'&&!!M[c.vq]&&![ix(M[c.vq].U),ix(M[c.vq].V)].includes(ix(M[k].U));
+/* tramos {a,b,w}: de a hasta b, en la dirección de la línea, el plano está a la altura w; null si la línea retrocede */
+Corte.tramos=(M,k,c)=>{const f=M[k],G9=1e6;if(c.tipo==='total')return[{a:-G9,b:G9,w:plano(M,k,c).w0}];const g=M[c.vq];if(!g||!c.pts||c.pts.length<2||!Corte.sirve(M,k,c.vq))return null;
+  const D=Corte.vert(M,k,c)?f.V:f.U,is=ix(D),iw=ix(f.W),e=ix(g.U)===is?0:1;let l=Corte.pasos(c.pts,e).map(p=>{const m=aM(g,p);return[(m[is]-f.O[is])*D[is],(m[iw]-f.O[iw])*f.W[iw]]});if(l[l.length-1][0]<l[0][0])l.reverse();
+  const o=[];for(let i=1;i<l.length;i++){const[p,q]=[l[i-1],l[i]];if(q[0]<p[0]-.01)return null;if(q[0]-p[0]<=.01)continue;const u=o[o.length-1];if(u&&Math.abs(u.w-q[1])<.01)u.b=q[0];else{if(u)u.b=p[0];o.push({a:p[0],b:q[0],w:q[1]})}}
+  if(!o.length)return null;o[0].a=-G9;o[o.length-1].b=G9;return o};
+/* cajas que quitan lo que queda por delante de la línea, en coordenadas de la vista */
+const delante=(MF,tr,vert,R,g)=>tr.map(t=>{const a=Math.max(-R,t.a),b=Math.min(R,t.b);return g(g(MF.Manifold.cube(vert?[2*R,b-a,2*R]:[b-a,2*R,2*R])).translate(vert?[-R,a,t.w]:[a,-R,t.w]))});
+/* para verlo en 3D: la pieza sin lo que queda delante del primer corte total o quebrado; null si no hay ninguno */
+Corte.porLinea=(MF,s,doc,M,manual)=>{const cs=doc.cortes||{},k=M&&S.ROL.find(r=>M[r]&&cs[r]&&(cs[r].tipo==='queb'||cs[r].tipo==='total')),tr=k&&Corte.tramos(M,k,cs[k]);if(!tr)return null;const ba=[],g=x=>(ba.push(x),x);try{const f=M[k],b=s.boundingBox(),R=2*Math.hypot(...[0,1,2].map(i=>b.max[i]-b.min[i]))+10,off=manual&&M.planta?[M.planta.b[0],M.planta.b[1],0]:[0,0,0];
+  let q=s;for(const c of delante(MF,tr,Corte.vert(M,k,cs[k]),R,g))q=g(q.subtract(g(c.transform([...f.U,0,...f.V,0,...f.W,0,f.O[0]+off[0],f.O[1]+off[1],f.O[2]+off[2],1]))));ba.splice(ba.indexOf(q),1);return q}finally{for(const x of ba)try{x.delete()}catch{}}};
 /* calcula el dibujo de cada vista a partir del sólido liso (sin hélices) */
 Corte.calcula=(MF,s,doc,M,manual)=>{const sal={vistas:{},avisos:[]},cs=doc.cortes||{};if(!M||!Object.values(cs).some(c=>c&&c.tipo!=='no'))return sal;
   const ba=[],g=x=>(ba.push(x),x);try{
@@ -30,10 +45,14 @@ Corte.calcula=(MF,s,doc,M,manual)=>{const sal={vistas:{},avisos:[]},cs=doc.corte
     const bx=m.boundingBox();if(M.dim.some((d,i)=>Math.abs(bx.min[i])>.2||Math.abs(bx.max[i]-d)>.2)){sal.avisos.push('El 3D no mide lo mismo que las vistas, así que no puedo sacar los cortes de él.');return sal}
     for(const k of S.ROL){const c=cs[k],f=M[k];if(!c||c.tipo==='no'||!f)continue;const{w0,us,vs}=plano(M,k,c),med=c.tipo==='medio',hor=c.lado==='arr'||c.lado==='aba';
       let q=aVista(m,f,g),loops=[],R=2*Math.hypot(...M.dim)+10;const e=med?mitad(c,us,vs,R):[-R,-R];
-      if(c.tipo!=='gen'){if(w0<=.001||w0>=f.wm-.001){sal.avisos.push(`${S.NOM[k]}: el plano de corte queda fuera de la pieza.`);continue}
+      let saltos=null;
+      if(c.tipo==='queb'){const tr=Corte.tramos(M,k,c);if(!tr){sal.avisos.push(`${S.NOM[k]}: la línea de corte ya no cuadra con las vistas. Dibújala otra vez.`);continue}if(tr.every(t=>t.w<=.001||t.w>=f.wm-.001)){sal.avisos.push(`${S.NOM[k]}: la línea de corte queda fuera de la pieza.`);continue}
+        const v=Corte.vert(M,k,c);let x=null;for(const t of tr){if(t.w<=.001||t.w>=f.wm-.001)continue;const a=Math.max(-R,t.a),b=Math.min(R,t.b),y=g(g(q.slice(t.w)).intersect(g(g(MF.CrossSection.square(v?[2*R,b-a]:[b-a,2*R])).translate(v?[-R,a]:[a,-R]))));x=x?g(x.add(y)):y}
+        loops=x.toPolygons().map(l=>l.map(p=>[p[0]+f.b[0],p[1]+f.b[1]]));for(const z of delante(MF,tr,v,R,g))q=g(q.subtract(z));saltos=tr.slice(1).map((t,i)=>({i:v?1:0,x:t.a,z:Math.min(t.w,tr[i].w)}))}
+      else if(c.tipo!=='gen'){if(w0<=.001||w0>=f.wm-.001){sal.avisos.push(`${S.NOM[k]}: el plano de corte queda fuera de la pieza.`);continue}
         let x=g(q.slice(w0));if(med)x=g(x.intersect(g(g(MF.CrossSection.square([2*R,2*R])).translate(e))));loops=x.toPolygons().map(l=>l.map(p=>[p[0]+f.b[0],p[1]+f.b[1]]));
         q=g(q.subtract(g(g(MF.Manifold.cube([2*R,2*R,R])).translate([e[0],e[1],w0]))))}
-      sal.vistas[k]={loops,ps:aristas(S.malla(q),med?{i:hor?1:0,x:hor?vs:us}:null).map(l=>({k:'l',pts:l.map(p=>[p[0]+f.b[0],p[1]+f.b[1]])}))}}
+      sal.vistas[k]={loops,ps:aristas(S.malla(q),med?[{i:hor?1:0,x:hor?vs:us}]:saltos).map(l=>({k:'l',pts:l.map(p=>[p[0]+f.b[0],p[1]+f.b[1]])}))}}
     return sal}finally{for(const b of ba)try{b.delete()}catch{}}};
 /* aristas vivas y contornos aparentes que se ven mirando desde +z */
 function aristas({v,t},us){const n=t.length/3,P=i=>[v[i*3],v[i*3+1],v[i*3+2]],{N,aristas:ar}=S.caras3D({v,t});
@@ -43,7 +62,7 @@ function aristas({v,t},us){const n=t.length/3,P=i=>[v[i*3],v[i*3+1],v[i*3+2]],{N
   const tapa=(x,y,z)=>{if(x<b[0]||x>b[2]||y<b[1]||y>b[3])return false;for(const[a,q,c]of cel[cl((y-b[1])/dy)*G0+cl((x-b[0])/dx)]){const d=(q[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(q[1]-a[1]);if(d<1e-12)continue;const s=((x-a[0])*(c[1]-a[1])-(c[0]-a[0])*(y-a[1]))/d,r=((q[0]-a[0])*(y-a[1])-(x-a[0])*(q[1]-a[1]))/d;if(s<0||r<0||s+r>1)continue;if(a[2]+s*(q[2]-a[2])+r*(c[2]-a[2])>z+.08)return true}return false};
   const rec=new Map(),L=.002,larga=Math.max(b[2]-b[0],b[3]-b[1])/60;
   for(const y of ar){const[A,B]=y.c.map(i=>N[i]),viva=A[0]*B[0]+A[1]*B[1]+A[2]*B[2]<.9,apa=(A[2]>1e-4)!==(B[2]>1e-4);if(!viva&&!apa)continue;if(A[2]<-1e-4&&B[2]<-1e-4)continue;
-    const p=P(y.a),q=P(y.b),d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<1e-4)continue;if(us&&Math.abs(p[us.i]-us.x)<1e-3&&Math.abs(q[us.i]-us.x)<1e-3)continue; // la separación entre mitades es un eje, no una arista
+    const p=P(y.a),q=P(y.b),d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<1e-4)continue;if(us&&us.some(u=>Math.abs(p[u.i]-u.x)<1e-3&&Math.abs(q[u.i]-u.x)<1e-3&&!(Math.max(p[2],q[2])<u.z-1e-3)))continue; // la separación entre mitades es un eje, no una arista
     const u=[(q[0]-p[0])/d,(q[1]-p[1])/d],k=Math.max(1,Math.ceil(d/larga));
     for(let i=0;i<k;i++){const m=(i+.5)/k,x=p[0]+(q[0]-p[0])*m,yy=p[1]+(q[1]-p[1])*m,z=p[2]+(q[2]-p[2])*m;if(tapa(x-u[1]*L,yy+u[0]*L,z)&&tapa(x+u[1]*L,yy-u[0]*L,z))continue;
       let e=[u[0],u[1]];if(e[0]<-1e-9||(Math.abs(e[0])<1e-9&&e[1]<0))e=[-e[0],-e[1]];const o=-e[1]*p[0]+e[0]*p[1],key=Math.round(Math.atan2(e[1],e[0])*2e3)+'|'+Math.round(o*100),w=i=>p[0]+(q[0]-p[0])*i/k,h=i=>p[1]+(q[1]-p[1])*i/k,s=[w(i)*e[0]+h(i)*e[1],w(i+1)*e[0]+h(i+1)*e[1]].sort((a,b)=>a-b);
@@ -62,11 +81,15 @@ Corte.oculta=(e,a)=>{const c=App.doc.capas[e.la];if(!a.M||!c||e.t==='D'||e.t==='
 Corte.dibuja=a=>{const o=[],d=App.doc,k1=esc();if(!a.M)return o;let n=0;const rot=[];a.ejes=[];
   for(const k of S.ROL){const v=a.vis[k];if(!v)continue;const c=d.cortes[k],f=a.M[k];o.push({t:'P',ps:v.ps,la:'cont'});if(c.tipo==='gen')continue;if(c.tipo==='medio'){const{us,vs}=plano(a.M,k,c),hz=c.lado==='arr'||c.lado==='aba',b=f.b,x=b[0]+us,y=b[1]+vs,[p,q]=hz?[[b[0]-4*k1,y],[b[2]+4*k1,y]]:[[x,b[1]-4*k1],[x,b[3]+4*k1]];o.push(G.L(p,q,d.capas.eje?'eje':'cont'))}if(v.loops.length)o.push({t:'H',loops:v.loops,g:3*k1,an:45,la:d.capas.ray?'ray':'cont'});
     const X='ABC'[n++],la=d.capas.eje?'eje':'cont',{P,us}=plano(a.M,k,c),tx=(p,s)=>o.push({t:'T',p:[p],s,h:5*k1,rot:0,al:'c',la:d.capas.texto?'texto':'cont'});rot.push([f.b,X+'-'+X]);
-    const ejm=c.tipo==='medio'&&(c.lado==='arr'||c.lado==='aba')?f.V:f.U,vale=r=>Corte.sirve(a.M,k,r)&&[ix(a.M[r].U),ix(a.M[r].V)].includes(ix(ejm)),h=c.v&&vale(c.v)?c.v:S.ROL.find(vale)||S.ROL.filter(r=>r!=='perfil'||!a.M.planta).find(r=>Corte.sirve(a.M,k,r))||S.ROL.find(r=>Corte.sirve(a.M,k,r));if(!h)continue;
-    const hor=c.tipo==='medio'&&(c.lado==='arr'||c.lado==='aba'),g=a.M[h],iw=ix(f.W),iu=ix(hor?f.V:f.U),su=(hor?f.V:f.U)[iu],xy=m=>{const eu=ix(g.U),ev=ix(g.V);return[g.b[0]+(m[eu]-g.O[eu])*g.U[eu],g.b[1]+(m[ev]-g.O[ev])*g.V[ev]]},pt=(x,w)=>{const m=[0,0,0];m[iu]=x;m[iw]=w;return xy(m)};
+    const hor=Corte.vert(a.M,k,c),cv=c.tipo==='queb'?c.vq:c.v,ejm=hor?f.V:f.U,vale=r=>Corte.sirve(a.M,k,r)&&[ix(a.M[r].U),ix(a.M[r].V)].includes(ix(ejm)),h=cv&&vale(cv)?cv:S.ROL.find(vale)||S.ROL.filter(r=>r!=='perfil'||!a.M.planta).find(r=>Corte.sirve(a.M,k,r))||S.ROL.find(r=>Corte.sirve(a.M,k,r));if(!h)continue;
+    const g=a.M[h],iw=ix(f.W),iu=ix(hor?f.V:f.U),su=(hor?f.V:f.U)[iu],xy=m=>{const eu=ix(g.U),ev=ix(g.V);return[g.b[0]+(m[eu]-g.O[eu])*g.U[eu],g.b[1]+(m[ev]-g.O[ev])*g.V[ev]]},pt=(x,w)=>{const m=[0,0,0];m[iu]=x;m[iw]=w;return xy(m)};
     if(![ix(g.U),ix(g.V)].includes(iu)){continue}
     const s0=pt(0,P[iw]),s1=pt(a.M.dim[iu],P[iw]),u=G.uni(G.sub(s1,s0)),A=G.add(s0,u,-9*k1),B=G.add(s1,u,9*k1),mira=G.uni(G.sub(pt(0,0),pt(0,f.W[iw]))),ce=pt(P[iu],P[iw]);
     const flecha=q=>{const b=G.add(q,mira,-9*k1),e=G.add(q,mira,-.6*k1),nn=[-mira[1],mira[0]],m=G.add(e,mira,-3.5*k1);o.push({t:'P',la:'cont',gr:.35,ps:[{k:'l',pts:[b,m]},{k:'f',pts:[e,G.add(m,nn,1.1*k1),G.add(m,nn,-1.1*k1)]}]});tx(G.add(G.add(b,mira,-3.5*k1),[0,-2.5*k1]),X)},gr=(p,q)=>o.push({...G.L(p,q,'cont'),gr:.7});
+    if(c.tipo==='queb'){const tr=Corte.tramos(a.M,k,c);if(!tr)continue;const D=hor?f.V:f.U,al=t=>f.O[iu]+t*D[iu],de=w=>f.O[iw]+w*f.W[iw],L=a.M.dim[iu],l=[];tr.forEach((t,i)=>l.push(pt(i?al(t.a):al(0),de(t.w)),pt(i<tr.length-1?al(t.b):al(L),de(t.w))));
+      const n=l.length-1,u0=G.uni(G.sub(l[1],l[0]));l[0]=G.add(l[0],u0,-9*k1);l[n]=G.add(l[n],u0,9*k1);
+      for(let i=0;i<n;i++){o.push({...G.L(l[i],l[i+1],la),fijo:true});const d=G.dist(l[i],l[i+1]),v=G.uni(G.sub(l[i+1],l[i])),q=x=>Math.min(x,d*.4);gr(l[i],G.add(l[i],v,q(i?3*k1:6*k1)));gr(l[i+1],G.add(l[i+1],v,-q(i<n-1?3*k1:6*k1)))}
+      flecha(l[0]);flecha(l[n]);continue}
     if(c.tipo==='total'){o.push(G.L(A,B,la));gr(A,G.add(A,u,6*k1));gr(B,G.add(B,u,-6*k1));flecha(A);flecha(B)}
     else{const der=(c.lado!=='izq'&&c.lado!=='aba')===(su>0),E=der?B:A,s=der?-1:1;o.push(G.L(ce,E,la));gr(E,G.add(E,u,s*6*k1));flecha(E)}}
   /* ejes que caen uno sobre otro (separación, línea de corte y los del usuario): se dibujan una sola vez, enteros */
