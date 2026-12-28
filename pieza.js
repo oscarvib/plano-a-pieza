@@ -21,7 +21,7 @@ Pieza.res=()=>{const d=App.doc,lista=[],avisos=[],r={avisos,lista,partes:new Map
   for(const o of P().ops){let l=[];
     if(o.tipo==='plano'){const q=V3.ops(o.doc,G.regiones(S.contorno(o.doc)));if(q.error){avisos.push(q.error);continue}r.M=q.M;r.partes.set(o.id,q);l=q.lista}
     else{const k=P().esb.find(x=>x.id===o.esb),caras=k?Pieza.caras(k):[],f=marco(o),dl={ents:k?k.ents:[],capas:CAP},u={...o,caras,f,perdida:!caras.length};
-      const t=Taladro.aplica(dl,[u]),q=Rosca.ops(dl,t.ops,null,t.mapa);l=[...t.ops,...q.ops.map(x=>x.rosca.c?x:{...x,f})].map(x=>x===u||x.id===o.id?x:{...x,id:o.id+'/'+x.id});r.partes.set(o.id,l)}
+      const t=Taladro.aplica(dl,[u]),q=Rosca.ops(dl,t.ops,null,t.mapa);l=[...t.ops,...q.ops.map(x=>x.rosca&&!x.rosca.c?{...x,f}:x)].map(x=>x===u||x.id===o.id?x:{...x,id:o.id+'/'+x.id});r.partes.set(o.id,l)}
     lista.push(...(o.off?l.map(x=>({...x,off:true})):l))}
   return r};
 
@@ -57,6 +57,21 @@ Pieza.revolucionar=function*(){let k=elegido(),eje;
   else{if($('visores').className==='v3')verModo('23');const e=yield{q:'Designa la línea de eje',ent:'L'};if(!e.e)return;eje=e.e.p.map(p=>[...p]);const r=yield*regionesEje(eje);if(!r.length)return aviso('El eje no toca ningún contorno cerrado.');App.resal=r;k=Pieza.esbozo(r)}
   const s=yield*plano(k,eje);if(!s)return;const m=yield*modo(),g=(yield{q:'Ángulo en grados',num:true,def:360}).n;if(!(g>0))return;
   pon({nom:`Revolución ${G.num(g)}°`,esb:k.id,modo:m,eje,grados:g,...s})};
+/* agujero directo sobre una cara del 3D, liso o roscado, sin pasar por el plano */
+Pieza.agujero=function*(){if(!V3.malla)return aviso('Primero hace falta una pieza: usa Extruir o Revolucionar.');if($('visores').className==='v2')verModo('23');
+  const D=(yield{q:'Diámetro del agujero',num:true,def:mem.D||10}).n;if(!(D>0))return;const pf=(yield{q:'Profundidad del agujero, sin la punta',num:true,def:'pasante'}).n;if(pf!==undefined&&!(pf>0))return aviso('La profundidad tiene que ser mayor que 0.');
+  let ros=null;const m=yield{q:'Métrica de la rosca, mayor que el agujero',num:true,def:'sin rosca'};if(m.n!==undefined){const d=m.n;if(!(d>D&&d<=300))return aviso(`La métrica tiene que ser mayor que el agujero: más de ${G.num(D)}.`);const p=(yield{q:`Paso (${G.num(Rosca.paso(d))} es el normal)`,num:true,def:Rosca.paso(d)}).n;if(!Rosca.valida(d,p))return aviso('Ese paso no vale para ese diámetro.');
+    const pr=(yield{q:'Profundidad de la rosca',num:true,def:pf?Math.max(p,Math.min(pf,Math.round(1.5*d))):Math.round(1.5*d)}).n;if(!(pr>0))return aviso('La profundidad tiene que ser mayor que 0.');if(pf&&pr>pf)return aviso('La rosca no puede ser más profunda que el agujero.');ros={k:'int',d,p,prof:pr}}
+  mem.D=D;for(;;){const h=(yield{q:'Pincha en el 3D dónde va el centro del agujero',p3:'cara',fin:'Terminar'}).h;if(!h)return;if(!h.n){aviso('Ahí hace falta una cara: pínchala en el 3D.');continue}if(!h.plana){aviso('Esa superficie es curva. El agujero necesita una cara plana.');continue}
+    const e={...G.C([0,0],D/2,'cont'),id:nuevoId(),...(pf?{prof:pf}:{})};if(ros){e.ros={...ros};Rosca.agujero(e,D)}
+    const k={id:nuevoId(),nom:'Agujero',ag:true,ents:[e],sem:[[0,0]]},v=V3.malla.v;let hon=0;for(let i=0;i<v.length;i+=3)hon=Math.max(hon,(h.p[0]-v[i])*h.n[0]+(h.p[1]-v[i+1])*h.n[1]+(h.p[2]-v[i+2])*h.n[2]);
+    P().esb.push(k);pon({nom:'Agujero',esb:k.id,modo:'resta',w0:0,w1:-red(hon),pl:'cara',b:[0,0],O:h.p.map(red),...Pieza.ejes(h.n)});App.rev++;V3.pide(true)}};
+const nomAg=e=>`Agujero Ø${G.num(e.r*2)}${e.prof?' x '+G.num(e.prof):' pasante'}${e.ros?` · ${Rosca.nombre(e.ros.d,e.ros.p)}${e.ros.prof?' x '+G.num(e.ros.prof):''}`:''}`;
+/* medidas de un agujero, para cambiarlas en su tarjeta */
+const medAg=e=>{const c=(l,q,f)=>h('label',{},h('small',{},l),campo('',q,f).lastChild),n=v=>typeof v==='number'?v:valor(v),r=e.ros,vac=(l,q,x,f)=>h('label',{},h('small',{},l),campo('',q>0?G.num(q,3):'',v=>f(n(v)),{placeholder:x}).lastChild);
+  return h('div',{className:'val'},c('Ø agujero',e.r*2,v=>{if(!(v>0)||(r&&v>=r.d))return aviso('El agujero tiene que ser menor que la rosca.');r?Rosca.agujero(e,v):e.r=v/2}),vac('Prof. aguj.',e.prof,'pasante',v=>{if(v>0)e.prof=v;else delete e.prof}),
+    vac('Métrica M',r&&r.d,'sin rosca',v=>{if(!(v>0)){delete e.ros;return}if(v<=e.r*2||v>300)return aviso(`La métrica tiene que ser mayor que el agujero, que es de Ø${G.num(e.r*2)}.`);if(!e.ros)e.ros={k:'int',prof:Math.round(1.5*v)};e.ros.libre=true;Rosca.metrica(e,v,Rosca.paso(v))}),
+    ...(r?[c('Paso',r.p,v=>{if(!Rosca.valida(r.d,v))return aviso('Ese paso no vale para ese diámetro.');r.libre=true;Rosca.metrica(e,r.d,v)}),vac('Prof. rosca',r.prof,'toda',v=>{if(v>0)r.prof=v;else delete r.prof})]:[]))};
 Pieza.tomar=function*(){const r=yield*pide('Pincha dentro de las regiones que forman el esbozo');if(!r.length)return;const n=P().esb.length,k=Pieza.esbozo(r);aviso(n===P().esb.length?`Ese ya lo tenías: es «${k.nom}».`:`«${k.nom}» guardado en la pieza. Ya puedes cambiar o borrar el dibujo.`)};
 /* vuelve a tomar un esbozo; si el dibujo nuevo está en otro sitio de la hoja, la pieza no se mueve */
 Pieza.cambiar=function*(){const k=elegido();if(!k)return;const r=yield*pide(`Pincha las regiones que sustituyen a «${k.nom}»`);if(!r.length)return;const a=Pieza.caras(k),b0=a.length&&caja(a),b1=caja(r);k.ents=copiaEnts(b1);k.sem=r.map(c=>G.semilla(c).map(red));
@@ -76,20 +91,20 @@ const dib=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg
 const lineas=o=>{const k=toma(o.esb);if(!k)return[];const f=marco(o),pt=(p,w)=>suma(suma(suma(f.O,f.U,p[0]-f.b[0]),f.V,p[1]-f.b[1]),f.W,w),L=[];for(const w of o.eje?[0]:[o.w0,o.w1])for(const c of Pieza.caras(k))for(const l of[c.outer,...c.holes])l.forEach((p,i)=>L.push(pt(p,w),pt(l[(i+1)%l.length],w)));if(o.eje)L.push(pt(o.eje[0],0),pt(o.eje[1],0));return L};
 const bot=(t,f,o={})=>h('button',{className:'bm',onclick:f,...o},t);
 Pieza.panel=r=>{const p=P(),k=[],abre=Pieza.abre||(Pieza.abre=new Set());
-  k.push(h('div',{className:'fila'},h('button',{className:'bt pr',onclick:()=>Cmd.lanza('extruir')},'Extruir'),h('button',{className:'bt pr',onclick:()=>Cmd.lanza('revolucionar')},'Revolucionar'),h('button',{className:'bt',onclick:()=>Cmd.lanza('esbozo')},'Tomar esbozo')));
+  k.push(h('div',{className:'fila'},h('button',{className:'bt pr',onclick:()=>Cmd.lanza('extruir')},'Extruir'),h('button',{className:'bt pr',onclick:()=>Cmd.lanza('revolucionar')},'Revolucionar'),h('button',{className:'bt',onclick:()=>Cmd.lanza('agujero')},'Agujero'),h('button',{className:'bt',onclick:()=>Cmd.lanza('esbozo')},'Tomar esbozo')));
   if((r.lista||[]).some(o=>o.rosca))k.push(elige('Roscas',App.doc.ros3||'real',[['real','Hélice real'],['simple','Lisas']],v=>App.doc.ros3=v));
   if(r.error)k.push(h('p',{className:'nota err'},r.error));for(const a of r.avisos||[])k.push(h('p',{className:'nota'},a));
   const det=(id,tit,...c)=>h('details',{open:abre.has(id),ontoggle:e=>{e.target.open?abre.add(id):abre.delete(id)}},h('summary',{},tit),h('div',{className:'cu',style:'padding:6px 0 0'},...c));
   p.ops.forEach((o,i)=>{const num=(l,q,f)=>h('label',{},h('small',{},l),campo('',q,f).lastChild),base=o.tipo==='plano',kk=!base&&toma(o.esb),ex=r.partes&&r.partes.get(o.id);
     k.push(h('div',{className:'op'+(o.off?' off':''),onmouseenter:()=>base||V3.guia(lineas(o)),onmouseleave:()=>V3.guia([])},
-      h('div',{className:'cab'},h('input',{type:'checkbox',checked:!o.off,'aria-label':'Usar '+o.nom,onchange:e=>{o.off=!e.target.checked;guardarHist()}}),h('span',{},o.nom,kk?h('small',{},` · ${kk.nom}, ${NOM[o.pl]||''}`):null),
-        i>(p.ops[0].tipo==='plano'?1:0)&&!base?h('button',{title:'Hacer antes que la anterior','aria-label':'Subir '+o.nom,onclick:()=>{p.ops.splice(i-1,0,...p.ops.splice(i,1));guardarHist()}},'↑'):null,h('button',{title:'Eliminar la operación','aria-label':'Eliminar '+o.nom,onclick:()=>{p.ops.splice(i,1);guardarHist()}},'✕')),
+      h('div',{className:'cab'},h('input',{type:'checkbox',checked:!o.off,'aria-label':'Usar '+o.nom,onchange:e=>{o.off=!e.target.checked;guardarHist()}}),h('span',{},kk&&kk.ag?nomAg(kk.ents[0]):o.nom,kk&&!kk.ag?h('small',{},` · ${kk.nom}, ${NOM[o.pl]||''}`):null),
+        i>(p.ops[0].tipo==='plano'?1:0)&&!base?h('button',{title:'Hacer antes que la anterior','aria-label':'Subir '+o.nom,onclick:()=>{p.ops.splice(i-1,0,...p.ops.splice(i,1));guardarHist()}},'↑'):null,h('button',{title:'Eliminar la operación','aria-label':'Eliminar '+o.nom,onclick:()=>{p.ops.splice(i,1);if(kk&&kk.ag)p.esb=p.esb.filter(x=>x!==kk);guardarHist()}},'✕')),
       base?det(o.id,'Sus operaciones',...(ex?tarjetas(ex,o.doc):[])):!kk||!Pieza.caras(kk).length?h('small',{className:'err'},'Su esbozo no tiene un contorno cerrado.'):null,
-      base?null:h('div',{className:'val'},h('label',{},h('small',{},'Tipo'),elige('',o.modo,[['union','Añadir'],['resta','Quitar'],['comun','Común']],v=>o.modo=v)),...(o.eje?[num('Grados',o.grados,v=>o.grados=Math.max(.1,Math.min(360,v)))]:[num('Desde',o.w0,v=>o.w0=v),num('Hasta',o.w1,v=>o.w1=v)])),
-      Array.isArray(ex)&&ex.some(x=>x.ciego||x.rosca)?h('small',{},[...new Set(ex.filter(x=>x.ciego||x.rosca).map(x=>x.nom))].join(' · ')):null,
+      base?null:kk&&kk.ag?medAg(kk.ents[0]):h('div',{className:'val'},h('label',{},h('small',{},'Tipo'),elige('',o.modo,[['union','Añadir'],['resta','Quitar'],['comun','Común']],v=>o.modo=v)),...(o.eje?[num('Grados',o.grados,v=>o.grados=Math.max(.1,Math.min(360,v)))]:[num('Desde',o.w0,v=>o.w0=v),num('Hasta',o.w1,v=>o.w1=v)])),
+      !(kk&&kk.ag)&&Array.isArray(ex)&&ex.some(x=>x.ciego||x.rosca)?h('small',{},[...new Set(ex.filter(x=>x.ciego||x.rosca).map(x=>x.nom))].join(' · ')):null,
       base?null:det(o.id,'Sitio y giro',h('div',{className:'val'},...['X','Y','Z'].map((l,j)=>num(l,o.O[j],v=>o.O[j]=v))),h('div',{className:'val'},num('Giro (°)',o.gir||0,v=>o.gir=v),h('label',{style:'grid-column:span 2'},h('small',{},'De un punto a otro'),bot('Colocar en el 3D',()=>{mem.op=o.id;Cmd.lanza('colocar')}))))))});
-  if(p.esb.length)k.push(h('strong',{style:'font-weight:600;margin-top:6px'},'Esbozos'));
-  p.esb.forEach(e=>{const uso=p.ops.some(o=>o.esb===e.id),va=o=>()=>{mem.esb=e.id;Cmd.lanza(o)};
+  if(p.esb.some(e=>!e.ag))k.push(h('strong',{style:'font-weight:600;margin-top:6px'},'Esbozos'));
+  p.esb.filter(e=>!e.ag).forEach(e=>{const uso=p.ops.some(o=>o.esb===e.id),va=o=>()=>{mem.esb=e.id;Cmd.lanza(o)};
     k.push(h('div',{className:'op esb'},dib(e),h('div',{},h('div',{className:'cab'},h('span',{},e.nom),uso?null:h('button',{title:'Eliminar el esbozo','aria-label':'Eliminar '+e.nom,onclick:()=>{p.esb=p.esb.filter(x=>x!==e);guardarHist()}},'✕')),
       h('div',{className:'fila'},bot('Extruir',va('extruir')),bot('Revolucionar',va('revolucionar')),bot('Cambiar',va('cambiarEsb'),{title:'Sustituirlo por otras regiones del plano'}),bot('Al plano',()=>Pieza.alPlano(e),{title:'Volver a dibujar sus líneas en el plano'})))))});
   const hay=Pieza.base(),pu=App.res3&&!App.res3.error&&(App.res3.lista||[]).length;if(pu||hay)k.push(h('button',{className:'bt',disabled:!pu,title:'Copia en la pieza lo que sale de alzado, planta y perfil',onclick:()=>{const e=Pieza.traer();e?aviso(e):guardarHist()}},hay?'Volver a traer la pieza de las vistas':'Traer la pieza de las vistas'));

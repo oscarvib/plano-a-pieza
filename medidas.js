@@ -34,7 +34,8 @@ Medidas.cambia=(doc0,id,val)=>{
   const iguales=(e,s)=>{const m=/^\s*(\d+)\s*x/i.exec(s||'');return m&&+m[1]>1?doc.ents.filter(x=>x.t==='C'&&x.la===e.la&&gr.get(x)===gr.get(e)&&Math.abs(x.r-e.r)<T&&!x.ros===!e.ros):[e]};
   if(cota.k==='dia'||cota.k==='rad'){lineal=false;const r0=G.dist(cota.p[0],cota.p[1]),r=cota.k==='dia'?val/2:val,c=doc.ents.find(e=>(e.t==='C'||e.t==='A')&&G.dist(e.c,cota.p[0])<T&&(Math.abs(e.r-r0)<T||(e.ros&&e.ros.d&&Math.abs(e.ros.d/2-r0)<T)));
     if(!c)return{error:'Esa cota no está puesta sobre ningún círculo del dibujo.'};
-    if(c.ros&&c.ros.k==='int')return{error:'Es un agujero roscado: haz clic en su círculo y cambia «Métrica M».'};
+    if(c.ros&&c.ros.k==='int'&&c.ros.libre&&Math.abs(c.r-r0)<T){if(r*2>=c.ros.d-1e-6)return{error:`El agujero tiene que ser menor que la rosca, que es de Ø${G.num(c.ros.d)}.`}}
+    else if(c.ros&&c.ros.k==='int')return{error:'Es un agujero roscado: haz clic en su círculo y cambia «Métrica M».'};
     if(c.t==='C'&&esEje(c))pitch={c,r};
     else if(c.t==='C')for(const x of iguales(c,cota.s))radio(x,r);
     else{ // arco: empalme entre dos líneas o colisa

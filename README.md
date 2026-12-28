@@ -12,6 +12,7 @@ Dibujo mecánico 2D que se levanta a 3D, en el navegador y sin instalar nada.
 - Medidas vinculadas: al dibujar se para en diámetros y longitudes que ya existen
 - Cotas que se alinean entre sí al colocarlas
 - Taladros pasantes o ciegos, con punta de 120°
+- Agujeros pasantes con su propio diámetro y rosca de cualquier métrica mayor hasta la profundidad que se quiera
 - Roscas métricas ISO en agujeros y ejes, con símbolo en el plano y hélice en 3D
 - Masa, centro de gravedad e inercias
 - Abre DXF y proyectos `.json`; guarda proyecto, PDF a escala, DXF, SVG, PNG, STL y STEP
