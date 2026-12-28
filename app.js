@@ -5,7 +5,7 @@ const App={doc:null,sel:new Set(),rev:0,v:{x:0,y:0,z:2},ref:true,orto:false,rej:
 const FMT={A4:[210,297],A4H:[297,210],A3:[420,297],A2:[594,420],A1:[841,594]};
 const LT={cont:[],oculta:[3,1.5],eje:[8,1.5,1,1.5]};
 const capasBase=()=>({cont:{n:'Contorno',col:'tinta',lt:'cont',g:.5,con:true},oculta:{n:'Oculta',col:'#1c62c9',lt:'oculta',g:.25},eje:{n:'Ejes',col:'#d2232a',lt:'eje',g:.18},cota:{n:'Cotas',col:'#0a7d55',lt:'cont',g:.18},rosca:{n:'Roscas',col:'tinta',lt:'cont',g:.18},ray:{n:'Rayado',col:'#7a6a4f',lt:'cont',g:.13},texto:{n:'Texto',col:'tinta',lt:'cont',g:.25},aux:{n:'Auxiliar',col:'#a13fc0',lt:'cont',g:.13}});
-const docNuevo=()=>({v:1,ents:[],capas:capasBase(),hoja:{fmt:'A3',esc:1,x:-40,y:-40,ver:true,caj:{titulo:'Sin título',num:'',material:'',autor:'',fecha:'',tol:'ISO 2768-m'}},ops:[],ovr:{},bloques:{},modo:'vistas',diedro:1,ro:7850,cotaH:3.5});
+const docNuevo=()=>({v:1,ents:[],capas:capasBase(),hoja:{fmt:'A3',esc:1,x:-40,y:-40,ver:true,caj:{titulo:'Sin título',num:'',material:'',autor:'',fecha:'',tol:'ISO 2768-m'}},ops:[],ovr:{},bloques:{},modo:'vistas',indep:true,pieza:{esb:[],ops:[],org:{}},diedro:1,ro:7850,cotaH:3.5});
 const nuevoId=(()=>{let n=Date.now()%1e7;return()=>'e'+(n++).toString(36)})();
 const esc=()=>1/(App.doc.hoja.esc||1);
 
@@ -16,7 +16,8 @@ function cambio(){App.rev++;App.reg=null;try{localStorage.setItem('plano-a-pieza
 function pon(s){App.doc=JSON.parse(s);Hist.ult=s;App.sel.clear();cambio()}
 const deshacer=()=>{if(Cmd.g)return Cmd.cancela();if(Hist.p.length){Hist.f.push(Hist.ult);pon(Hist.p.pop())}};
 const rehacer=()=>{if(Hist.f.length){Hist.p.push(Hist.ult);pon(Hist.f.pop())}};
-function cargar(d,limpio){const b=docNuevo();d={...b,...d,hoja:{...b.hoja,...(d.hoja||{}),caj:{...b.hoja.caj,...((d.hoja||{}).caj||{})}},capas:{...b.capas,...(d.capas||{})}};d.ents=(d.ents||[]).map(e=>({...e,id:e.id||nuevoId(),la:d.capas[e.la]?e.la:'cont'}));if(limpio){Hist.p=[];Hist.f=[];Hist.ult=''}App.doc=d;App.sel.clear();guardarHist();encuadra()}
+function cargar(d,limpio){const b=docNuevo();if(d.indep===undefined)b.indep=false; // los dibujos de antes siguen unidos al plano
+  d={...b,...d,hoja:{...b.hoja,...(d.hoja||{}),caj:{...b.hoja.caj,...((d.hoja||{}).caj||{})}},capas:{...b.capas,...(d.capas||{})}};d.ents=(d.ents||[]).map(e=>({...e,id:e.id||nuevoId(),la:d.capas[e.la]?e.la:'cont'}));if(limpio){Hist.p=[];Hist.f=[];Hist.ult=''}App.doc=d;App.sel.clear();guardarHist();encuadra()}
 const mete=(...es)=>{for(const e of es){e.id=nuevoId();if(!e.la)e.la=App.capa;if(e.t==='D')e.h??=App.doc.cotaH;App.doc.ents.push(e)}};
 const cambia=(e,n)=>{const i=App.doc.ents.findIndex(x=>x.id===e.id);if(i>=0)App.doc.ents.splice(i,1,...[].concat(n).map((x,k)=>({...x,id:k?nuevoId():e.id})))};
 const visibles=()=>App.doc.ents.filter(e=>!App.doc.capas[e.la].off);
@@ -71,7 +72,7 @@ function pintaYa(){
     if(App.sel.has(e.de||e.id)){cx.save();cx.setLineDash([]);cx.strokeStyle=cx.fillStyle=tema.az;cx.globalAlpha=.35;cx.lineWidth+=5;trazaPrims(cx,ps.filter(q=>q.k!=='t'),z,aP);cx.restore()}
     trazaPrims(cx,ps,z,aP);cx.globalAlpha=1}
   cx.setLineDash([]);
-  if(App.vis&&App.doc.modo==='vistas'){cx.font='13px Inter,sans-serif';cx.textAlign='left';for(const k of['alzado','planta','perfil']){const b=App.vis[k];if(!b)continue;const p=aP([b[0],b[3]]),q=aP([b[2],b[1]]);cx.strokeStyle=cx.fillStyle=tema.az;cx.globalAlpha=.55;cx.lineWidth=1;cx.strokeRect(p[0]-6,p[1]-6,q[0]-p[0]+12,q[1]-p[1]+12);cx.globalAlpha=1;cx.fillText(S.NOM[k],p[0]-6,p[1]-11)}}
+  if(App.vis&&App.doc.modo==='vistas'&&(!App.doc.indep||Object.values(App.doc.cortes||{}).some(c=>c&&c.tipo!=='no'))){cx.font='13px Inter,sans-serif';cx.textAlign='left';for(const k of['alzado','planta','perfil']){const b=App.vis[k];if(!b)continue;const p=aP([b[0],b[3]]),q=aP([b[2],b[1]]);cx.strokeStyle=cx.fillStyle=tema.az;cx.globalAlpha=.55;cx.lineWidth=1;cx.strokeRect(p[0]-6,p[1]-6,q[0]-p[0]+12,q[1]-p[1]+12);cx.globalAlpha=1;cx.fillText(S.NOM[k],p[0]-6,p[1]-11)}}
   for(const e of App.doc.ents)if(App.sel.has(e.id)&&!Cmd.g){cx.fillStyle=tema.az;for(const p of pinzas(e)){const s=aP(p);cx.fillRect(s[0]-4,s[1]-4,8,8)}}
   if(App.igual&&App.raton&&Cmd.quierePunto()){cx.setLineDash([]);cx.strokeStyle=tema.az;for(const e of Object.values(App.igual).filter(x=>x&&x.t)){cx.globalAlpha=.35;cx.lineWidth=7;trazaPrims(cx,G.prims(e,esc()),z,aP);cx.globalAlpha=1}
     const s=aP(App.pt),q=App.igual,t=Vinc.texto(q)+(q.r||q.l||q.ancho||q.alto?'  · clic para vincular':'');for(const g of[q.cota,q.fila,q.columna])if(g){const o=q.cota?(u=>G.add(g.p[2],u,(App.pt[0]-g.p[2][0])*u[0]+(App.pt[1]-g.p[2][1])*u[1]))(Cotas.dir(g)):g===q.fila?[App.pt[0],g.p[2][1]]:[g.p[2][0],App.pt[1]];cx.setLineDash([3,4]);cx.lineWidth=1;cx.beginPath();cx.moveTo(...aP(g.p[2]));cx.lineTo(...aP(o));cx.stroke();cx.setLineDash([])}cx.font='600 13px Inter,sans-serif';cx.textAlign='left';const w=cx.measureText(t).width;cx.fillStyle=tema.az;cx.fillRect(s[0]+10,s[1]+8,w+14,22);cx.fillStyle=tema.osc?'#0a0d18':'#fff';cx.fillText(t,s[0]+17,s[1]+23)}
