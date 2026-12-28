@@ -24,8 +24,13 @@ Corte.cuarto=(MF,s,doc,M,manual)=>{const b=s.boundingBox(),cs=doc.cortes||{},ba=
   return s.subtract(g(g(g(MF.Manifold.cube([2*R,2*R,R])).translate([e[0],e[1],w0])).transform([...f.U,0,...f.V,0,...f.W,0,O[0]+off[0],O[1]+off[1],O[2]+off[2],1])))}finally{for(const x of ba)try{x.delete()}catch{}}};
 Corte.plano=plano;
 /* ---- corte quebrado: planos paralelos siguiendo una línea dibujada en otra vista ----
-   c.pts son los puntos pinchados en la vista c.vq; entre dos que no están a la misma altura se pone un salto a mitad de camino */
-Corte.pasos=(pts,e)=>{const o=[pts[0]],n=1-e;for(let i=1;i<pts.length;i++){const a=o[o.length-1],b=pts[i];if(Math.abs(a[e]-b[e])>.01&&Math.abs(a[n]-b[n])>.01){const m=(a[e]+b[e])/2,p=[0,0],q=[0,0];p[e]=q[e]=m;p[n]=a[n];q[n]=b[n];o.push(p,q)}o.push(b)}return o};
+   c.pts son los puntos pinchados en la vista c.vq; entre dos que no están a la misma altura se pone un salto */
+Corte.pasos=(pts,e)=>{const n=1-e,cs=App.doc.ents.filter(x=>x.t==='C'&&App.doc.capas[x.la]?.con),cen=p=>cs.some(c=>G.dist(c.c,p)<.05),en=(c,p)=>G.dist(c.c,p)<c.r-1e-6,l=pts.map(p=>[...p]),z=l.length-1;
+  // los extremos que no están en un agujero se ponen a la altura del punto de al lado: la línea entra y sale recta
+  if(!cen(l[0])&&(z>1||cen(l[1])))if(Math.abs(l[0][e]-l[1][e])>.01)l[0][n]=l[1][n];if(!cen(l[z])&&(z>1||cen(l[z-1])))if(Math.abs(l[z][e]-l[z-1][e])>.01)l[z][n]=l[z-1][n];
+  // el salto va en el centro del hueco más ancho que no pise ningún agujero ni cilindro
+  const salto=(a,b)=>{const[lo,hi]=[a[e],b[e]].sort((x,y)=>x-y),[p,q]=[a[n],b[n]].sort((x,y)=>x-y),ta=[];for(const c of cs){if(en(c,a)&&en(c,b))continue;const d=Math.max(p-c.c[n],c.c[n]-q,0);if(d<c.r-1e-6){const m=Math.sqrt(c.r*c.r-d*d);ta.push([c.c[e]-m,c.c[e]+m])}}ta.sort((x,y)=>x[0]-y[0]);let x=lo,m=null;for(const[u,v]of[...ta,[hi,hi]]){const f=Math.min(u,hi);if(f-x>.2&&(!m||f-x>m[1]-m[0]+1e-6))m=[x,f];x=Math.max(x,v)}return m?(m[0]+m[1])/2:(lo+hi)/2};
+  const o=[l[0]];for(let i=1;i<l.length;i++){const a=o[o.length-1],b=l[i];if(Math.abs(a[e]-b[e])>.01&&Math.abs(a[n]-b[n])>.01){const m=salto(a,b),p=[0,0],q=[0,0];p[e]=q[e]=m;p[n]=a[n];q[n]=b[n];o.push(p,q)}o.push(b)}return o};
 /* ¿la dirección de la línea coincide con la vertical de la vista cortada? */
 Corte.vert=(M,k,c)=>c.tipo==='medio'?c.lado==='arr'||c.lado==='aba':c.tipo==='queb'&&!!M[c.vq]&&![ix(M[c.vq].U),ix(M[c.vq].V)].includes(ix(M[k].U));
 /* tramos {a,b,w}: de a hasta b, en la dirección de la línea, el plano está a la altura w; null si la línea retrocede */
@@ -52,7 +57,9 @@ Corte.calcula=(MF,s,doc,M,manual)=>{const sal={vistas:{},avisos:[]},cs=doc.corte
       else if(c.tipo!=='gen'){if(w0<=.001||w0>=f.wm-.001){sal.avisos.push(`${S.NOM[k]}: el plano de corte queda fuera de la pieza.`);continue}
         let x=g(q.slice(w0));if(med)x=g(x.intersect(g(g(MF.CrossSection.square([2*R,2*R])).translate(e))));loops=x.toPolygons().map(l=>l.map(p=>[p[0]+f.b[0],p[1]+f.b[1]]));
         q=g(q.subtract(g(g(MF.Manifold.cube([2*R,2*R,R])).translate([e[0],e[1],w0]))))}
-      sal.vistas[k]={loops,ps:aristas(S.malla(q),med?[{i:hor?1:0,x:hor?vs:us}]:saltos).map(l=>({k:'l',pts:l.map(p=>[p[0]+f.b[0],p[1]+f.b[1]])}))}}
+      // donde el rayado se acaba en un salto porque al otro lado no hay material, sí lleva línea
+      const cie=[];if(saltos)for(const l of loops)l.forEach((p,j)=>{const r=l[(j+1)%l.length];for(const u of saltos){const x=u.x+f.b[u.i];if(Math.abs(p[u.i]-x)<1e-3&&Math.abs(r[u.i]-x)<1e-3&&G.dist(p,r)>.01)cie.push([p,r].map(v=>[v[0]-f.b[0],v[1]-f.b[1]]))}});
+      sal.vistas[k]={loops,ps:aristas(S.malla(q),med?[{i:hor?1:0,x:hor?vs:us}]:saltos).concat(cie).map(l=>({k:'l',pts:l.map(p=>[p[0]+f.b[0],p[1]+f.b[1]])}))}}
     return sal}finally{for(const b of ba)try{b.delete()}catch{}}};
 /* aristas vivas y contornos aparentes que se ven mirando desde +z */
 function aristas({v,t},us){const n=t.length/3,P=i=>[v[i*3],v[i*3+1],v[i*3+2]],{N,aristas:ar}=S.caras3D({v,t});
