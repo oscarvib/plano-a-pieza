@@ -88,7 +88,7 @@ function bbox(e){
 /* ---- Regiones cerradas ---- */
 function regiones(ents){
   const cur=ents.filter(e=>(e.t==='L'&&dist(...e.p)>1e-4)||((e.t==='C'||e.t==='A')&&e.r>1e-4));
-  const corte=cur.map(e=>e.t==='L'?[0,1]:e.t==='C'?[0,.5,1]:[0,1]);
+  const corte=cur.map(e=>e.t==='L'?[0,1]:e.t==='C'?[0,.5,1]:[0,1,...[0,1,2,3].map(i=>nz(i*Math.PI/2-e.a0)/span(e)).filter(t=>t>.02&&t<.98)]); // los arcos se parten en sus extremos horizontal y vertical, para que las medidas salgan exactas
   const bb=cur.map(bbox);
   for(let i=0;i<cur.length;i++)for(let j=i+1;j<cur.length;j++){
     const a=bb[i],b=bb[j];if(a[0]>b[2]+1e-3||b[0]>a[2]+1e-3||a[1]>b[3]+1e-3||b[1]>a[3]+1e-3)continue;

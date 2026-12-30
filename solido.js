@@ -62,7 +62,13 @@ function marcos(v){
 }
 const aM=(f,p)=>[0,1,2].map(i=>f.O[i]+(p[0]-f.b[0])*f.U[i]+(p[1]-f.b[1])*f.V[i]);
 const eje=v=>v.findIndex(x=>x);
+/* Un cilindro visto de punta del que sale otro se dibuja con el arco recortado bajo el cuello. Se completa el círculo
+   (solo para interpretar) y así se distingue el cuerpo del cuello */
+function completa(doc,reg){const l=contorno(doc),o=[];for(const e of l){if(e.t!=='A')continue;const s=G.span(e);if(s<Math.PI*1.02||s>2*Math.PI-.05)continue;const a=e.a1,b=e.a0,m=a+(2*Math.PI-s)/2,p=[e.c[0]+e.r*Math.cos(m),e.c[1]+e.r*Math.sin(m)];
+    if(l.some(x=>x!==e&&(x.t==='C'||x.t==='A')&&d(x.c,e.c)<TOL&&Math.abs(x.r-e.r)<TOL&&G.dist(G.cerca(x,p),p)<TOL))continue;if(!reg.siluetas.some(z=>G.pip(z.outer,p)))continue;o.push({...G.A(e.c,e.r,a,b,e.la),id:e.id+'~'})}
+  return o.length?G.regiones(l.concat(o)):reg}
 function vistas(doc,reg,rep){
+  reg=completa(doc,reg);
   const bu=busca(doc,reg),v=bu.m;
   if(bu.juntas&&!rep){const ids=new Set(ROL.flatMap(k=>doc.vs[k]&&doc.vs[k].ids||[])),r=vistas(doc,G.regiones(contorno(doc).filter(e=>ids.has(e.id))),true);if(!r.error)r.avisos.unshift(...bu.avisos);return r}
   if(!v)return{fij:bu.fij,error:bu.avisos.length?bu.avisos.join(' '):'No encuentro dos vistas alineadas. La planta debe tener el mismo ancho que el alzado y estar justo encima o debajo; el perfil, la misma altura y a un lado.'};
@@ -142,8 +148,12 @@ function vistas(doc,reg,rep){
     y.w=junta(v)}
   /* un rebaje que ya no quita nada, porque el cuerpo sin el cuello no llega a esa altura, no se ejecuta */
   for(const y of ops)if(/^t/.test(y.id)){const g=M[y.vista],iw=eje(g.W);for(const k of quitar.keys()){const f=M[k];if(![eje(f.U),eje(f.V)].includes(iw))continue;const h=Math.max(...ops.find(o=>o.id==='v-'+k).caras.flatMap(c=>c.outer).map(p=>(aM(f,p)[iw]-g.O[iw])*g.W[iw]));if(h<=y.w0+TOL)y.nulo=true}}
+  /* un taladro que acaba en otro agujero cilíndrico que lo cruza llega hasta su centro: si parase en la tangente, quedaría rebaba */
+  const redo=o=>{const l=o.caras.length===1&&o.caras[0].outer,b=l&&G.caja(l);return l&&l.length>40&&Math.abs(b[2]-b[0]-b[3]+b[1])<TOL?{c:aM(M[o.vista],[(b[0]+b[2])/2,(b[1]+b[3])/2]),r:(b[2]-b[0])/2}:null},tal=ops.filter(o=>o.modo==='resta'&&/^Taladro/.test(o.nom)&&!o.base).map(o=>({o,z:redo(o),f:M[o.vista]})).filter(t=>t.z);
+  for(const a of tal)for(const b of tal){const iw=eje(a.f.W),jw=eje(b.f.W);if(a===b||iw===jw||b.z.r<a.z.r-TOL)continue;const x=3-iw-jw;if(Math.abs(a.z.c[x]-b.z.c[x])+a.z.r>b.z.r+TOL)continue;const p=(a.z.c[jw]-b.f.O[jw])*b.f.W[jw];if(p<b.o.w0-TOL||p>b.o.w1+TOL)continue;const m=(b.z.c[iw]-a.f.O[iw])*a.f.W[iw],h=Math.sqrt(Math.max(0,b.z.r**2-(Math.abs(a.z.c[x]-b.z.c[x])+a.z.r)**2));
+    if(a.o.w0>m+h-TOL&&a.o.w0<m+b.z.r+TOL)a.o.w0=m;if(a.o.w1<m-h+TOL&&a.o.w1>m-b.z.r-TOL)a.o.w1=m}
   let nb=ops.filter(o=>o.base).length;for(const[n,y]of pon){const b=n.sil.bb,r=n.sil.outer.length>40&&Math.abs(b[2]-b[0]-b[3]+b[1])<TOL;y.w.forEach((w,q)=>ops.splice(nb++,0,{id:'x'+y.o[1]+':'+b.map(x=>x.toFixed(1)).join(',')+(q?'-'+q:''),nom:r?`Cilindro Ø${G.num(b[2]-b[0])}`:`Saliente ${G.num(b[2]-b[0])}×${G.num(b[3]-b[1])}`,vista:y.o,modo:'union',caras:[{outer:n.sil.outer,holes:[]}],f:M[y.o],w0:w[0],w1:w[1]}))}
-  return{v,M,ops,avisos,fij:bu.fij};
+  return{v,M,ops,avisos,fij:bu.fij,cuellos:[...pon].map(([n,y])=>({o:y.o,bb:n.sil.bb}))};
 }
 
 /* ---- ejecución ---- */

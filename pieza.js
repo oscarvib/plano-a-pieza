@@ -19,7 +19,7 @@ Pieza.base=()=>P().ops.find(o=>o.tipo==='plano');
 /* lista de operaciones para construir el sólido */
 Pieza.res=()=>{const d=App.doc,lista=[],avisos=[],r={avisos,lista,partes:new Map()};
   for(const o of P().ops){let l=[];
-    if(o.tipo==='plano'){const q=V3.ops(o.doc,G.regiones(S.contorno(o.doc)));if(q.error){avisos.push(q.error);continue}r.M=q.M;r.partes.set(o.id,q);l=q.lista}
+    if(o.tipo==='plano'){const q=V3.ops(o.doc,G.regiones(S.contorno(o.doc)));if(q.error){avisos.push(q.error);continue}r.M=q.M;if(q.acu)r.acu=[...(r.acu||[]),...q.acu];r.partes.set(o.id,q);l=q.lista}
     else{const k=P().esb.find(x=>x.id===o.esb),caras=k?Pieza.caras(k):[],f=marco(o),dl={ents:k?k.ents:[],capas:CAP},u={...o,caras,f,perdida:!caras.length};
       const t=Taladro.aplica(dl,[u]),q=Rosca.ops(dl,t.ops,null,t.mapa);l=[...t.ops,...q.ops.map(x=>x.rosca&&!x.rosca.c?{...x,f}:x)].map(x=>x===u||x.id===o.id?x:{...x,id:o.id+'/'+x.id});r.partes.set(o.id,l)}
     lista.push(...(o.off?l.map(x=>({...x,off:true})):l))}
@@ -83,7 +83,7 @@ Pieza.colocar=function*(){const o=P().ops.find(x=>x.id===mem.op);mem.op=null;if(
 /* copia fija de lo que hoy sale de las vistas (o de las operaciones unidas al plano) */
 Pieza.traer=()=>{const d=App.doc,ents=S.abre(d).ents.filter(e=>'LCA'.includes(e.t)&&d.capas[e.la]).map(e=>{const n=G.clone(e);delete n.lg;return n}),capas={};for(const e of ents){const{n,con,lt,off}=d.capas[e.la];capas[e.la]={n,con,lt,off}}
   const doc=JSON.parse(JSON.stringify({ents,capas,ops:d.ops,ovr:d.ovr,modo:d.modo,vs:d.vs,diedro:d.diedro})),r=V3.ops(doc,G.regiones(S.contorno(doc)));if(r.error||!(r.lista||[]).some(o=>o.caras&&o.caras.length))return r.error||'El plano no tiene todavía nada que levantar.';
-  const p=P();p.ops=[{id:nuevoId(),tipo:'plano',nom:'Pieza sacada del plano',doc},...p.ops.filter(o=>o.tipo!=='plano')];return''};
+  const p=P();if(!(p.acu||[]).length&&(d.acu||[]).length)p.acu=JSON.parse(JSON.stringify(d.acu));p.ops=[{id:nuevoId(),tipo:'plano',nom:'Pieza sacada del plano',doc},...p.ops.filter(o=>o.tipo!=='plano')];return''};
 Pieza.modo=v=>{const d=App.doc;if(v!=='indep'){d.indep=false;d.modo=v;return}d.indep=true;if(!P().ops.length){const e=Pieza.traer();if(!e)aviso('La pieza ya va por su cuenta: lo que cambies en el plano no la toca.',7000)}};
 
 /* ---- panel ---- */

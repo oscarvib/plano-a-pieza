@@ -15,7 +15,7 @@ V3.inicia=async()=>{
 V3.tam=()=>{if(!ren)return;const w=$('w3').clientWidth,q=$('w3').clientHeight;if(!w||!q)return;ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.setSize(w,q,false);const a=w/q,s=cam.alto||rad*1.3;cam.left=-s*a;cam.right=s*a;cam.top=s;cam.bottom=-s;cam.updateProjectionMatrix();redraw()};
 V3.pide=ya=>{clearTimeout(t);t=setTimeout(()=>V3.haz(),ya?0:120)};
 V3.ops=(d=App.doc,reg=regs())=>{const dx=S.abre(d);let ops=[],res={avisos:[]};
-  if(d.modo==='vistas'){res=S.vistas(dx,reg);if(res.error){if(!d.ops.length)return res;res.avisos=[res.error]}else ops=res.ops.map(o=>({...o,...(d.ovr[o.id]||{}),auto:true}))}
+  if(d.modo==='vistas'){res=Acu.vistas(dx,reg);if(res.error){if(!d.ops.length)return res;res.avisos=[res.error]}else ops=res.ops.map(o=>({...o,...(d.ovr[o.id]||{}),auto:true}))}
   for(const o of d.ops){const q=o.sem.map(s=>G.caraEn(reg,s)),caras=[...new Set(q.filter(Boolean))];let f=null;if(res.M&&caras.length)for(const k of['planta','alzado','perfil']){const g=res.M[k];if(g&&caras.every(c=>c.bb[0]>=g.b[0]-.05&&c.bb[1]>=g.b[1]-.05&&c.bb[2]<=g.b[2]+.05&&c.bb[3]<=g.b[3]+.05))f=g}
     ops.push({...o,caras,f,perdida:!caras.length})}
   const tl=Taladro.aplica(dx,ops);ops=tl.ops;if(tl.avisos.length)res.avisos=[...(res.avisos||[]),...tl.avisos];
@@ -23,14 +23,15 @@ V3.ops=(d=App.doc,reg=regs())=>{const dx=S.abre(d);let ops=[],res={avisos:[]};
   res.lista=ops;return res};
 /* ¿sale algún sólido de lo dibujado en el plano? */
 V3.delPlano=()=>{const r=App.res3;return App.doc.indep?!!(r&&!r.error&&(r.lista||[]).length):!!V3.malla};
+V3.otra=()=>{hecho=null;V3.pide(true)};
 let hecho=null,ladoC=[-1,-1,1];
 V3.haz=()=>{
   const d=App.doc,ind=!!d.indep,rp=V3.ops();App.res3=rp;App.vis=rp.v||null;
   if(ind){ // el plano y la pieza van por separado: los cortes del plano salen de sus propias vistas
-    App.proy=null;if(M&&!rp.error&&Object.values(d.cortes||{}).some(c=>c&&c.tipo!=='no')){let s=null;try{s=S.solido(M,rp.lista.filter(o=>!o.rosca));if(s)App.proy=Corte.calcula(M,s,d,Corte.marcos(),!rp.M)}catch(e){console.error(e);App.proy={vistas:{},avisos:['No he podido sacar el corte de esta pieza.']}}finally{if(s)s.delete()}}
+    App.proy=null;if(M&&!rp.error&&Object.values(d.cortes||{}).some(c=>c&&c.tipo!=='no')){let s=null;try{s=Acu.solido(M,rp.lista.filter(o=>!o.rosca),[...(rp.acu||[]),...(d.acu||[])]);if(s)App.proy=Corte.calcula(M,s,d,Corte.marcos(),!rp.M)}catch(e){console.error(e);App.proy={vistas:{},avisos:['No he podido sacar el corte de esta pieza.']}}finally{if(s)s.delete()}}
     const cl=M&&ren?JSON.stringify([d.pieza,d.ros3,$('corte').value,$('corteV').value,tema.osc,$('corte').value==='l'?d.cortes:0]):null;if(cl&&cl===hecho){pan3();panMasa();panCorte();pinta();Fem.cambia();return}hecho=cl}else hecho=null;
-  const r=ind?Pieza.res():rp;App.resS=r;let s=null,liso=null; // liso: el sólido sin hélices, para dibujar solo las aristas de la pieza
-  if(!r.error&&M){try{s=S.solido(M,r.lista.filter(o=>!o.rosca));V3.vol=s?s.volume():0;const ro=r.lista.filter(o=>o.rosca&&!o.off);if(s&&ro.length&&d.ros3!=='simple'){const x=Rosca.talla(M,s,ro);if(x!==s){liso=s;s=x}}}catch(e){console.error(e);r.error='No he podido construir el sólido con estas operaciones.'}}
+  const r=ind?Pieza.res():rp;App.resS=r;r.acuT=[...(r.acu||[]),...((ind?d.pieza.acu:d.acu)||[])].filter(a=>!a.off);if(!r.acuT.length)Acu.est=null;let s=null,liso=null; // liso: el sólido sin hélices, para dibujar solo las aristas de la pieza
+  if(!r.error&&M){try{s=Acu.solido(M,r.lista.filter(o=>!o.rosca),r.acuT);V3.vol=s?s.volume():0;const ro=r.lista.filter(o=>o.rosca&&!o.off);if(s&&ro.length&&d.ros3!=='simple'){const x=Rosca.talla(M,s,ro);if(x!==s){liso=s;s=x}}}catch(e){console.error(e);r.error='No he podido construir el sólido con estas operaciones.'}}
   V3.malla=V3.base=null;V3.err=r.error;if(!ind)App.proy=null;
   if(s&&!ind&&d.cortes){try{App.proy=Corte.calcula(M,liso||s,d,Corte.marcos(),!r.M)}catch(e){console.error(e);App.proy={vistas:{},avisos:['No he podido sacar el corte de esta pieza.']}}}
   if(s){const m=S.malla(s);V3.malla=m;const b=s.boundingBox();rmin=b.min;rmax=b.max;let v=m,a=liso?S.malla(liso):null;V3.base=a||m;const e=$('corte').value;
@@ -48,7 +49,7 @@ function muestra3(m,ar){if(!ren)return;V3.geo={m};
   for(let i=0;i<n;i++){a.set(0,0,0);const f=i/3|0;for(const g of mapa.get(clave(m.t[i])))if(u[g].dot(u[f])>.8)a.add(fn[g]);a.normalize().toArray(nor,i*3)}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));
   const gl=new T.BufferGeometry(),ml=ar||m,ce=ar?S.caras3D(ml):cc,li=[];for(const e of ce.aristas){const[a,b]=e.c.map(i=>ce.N[i]);if(a[0]*b[0]+a[1]*b[1]+a[2]*b[2]<.9)for(const i of[e.a,e.b])li.push(ml.v[i*3],ml.v[i*3+1],ml.v[i*3+2])}
-  gl.setAttribute('position',new T.BufferAttribute(new Float32Array(li),3));V3.lineas=()=>li.length/6;
+  gl.setAttribute('position',new T.BufferAttribute(new Float32Array(li),3));V3.lineas=()=>li.length/6;V3.segs=li;
   for(const o of[...grupo.children]){o.geometry.dispose();o.material.dispose()}grupo.clear();
   grupo.add(new T.Mesh(g,new T.MeshStandardMaterial({color:tema.osc?0x8fa3e8:0xb9c4e6,roughness:.62,metalness:.12,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),new T.LineSegments(gl,new T.LineBasicMaterial({color:tema.osc?0xe9ecf8:0x0b0d14})));
   const c=new T.Vector3((rmin[0]+rmax[0])/2,(rmin[1]+rmax[1])/2,(rmin[2]+rmax[2])/2),r=Math.max(1,Math.hypot(...[0,1,2].map(i=>rmax[i]-rmin[i]))/2),firma=[...rmin,...rmax].map(x=>x.toFixed(1)).join();
@@ -74,8 +75,13 @@ V3.radio=()=>rad;V3.verPieza=v=>{if(grupo)grupo.visible=v};V3.rayo=(p,o)=>{cam.u
 let ulc=null;V3.punto=p=>{if(!V3.geo||!grupo.children[0])return null;cam.updateMatrixWorld();const rc=new T.Raycaster();rc.setFromCamera(ndc(p),cam);const h=rc.intersectObject(grupo.children[0])[0];if(!h)return null;
   if(!ulc||ulc.g!==V3.geo||!ulc.c.s.has(h.faceIndex))ulc={g:V3.geo,c:caraDe(h.faceIndex)};const c=ulc.c,r={p:h.point.toArray(),o:h.point.toArray(),n:c.n,plana:c.plana,k:c.plana?'Cara plana':'Cara curva'};let d=14;
   for(const q of c.pts){let x=G.dist(pant(q.p),p);if(q.aro)for(const a of q.aro)x=Math.min(x,G.dist(pant(a),p));if(x<d){d=x;r.p=q.p;r.k=q.k}}return r};
+/* arista viva más cercana al cursor, si no queda tapada; se ilumina entera */
+V3.pica=p=>{if(Cmd.r.p3!=='arista'){return V3.punto(p)}const x=V3.punto(p),l=V3.segs;V3.guia([]);if(!l)return x;cam.updateMatrixWorld();const ojo=cam.getWorldDirection(new T.Vector3()).toArray(),pr=[];let d=12,b=-1,bp=null;for(let i=0;i<l.length;i+=6){const a=l.slice(i,i+3),c=l.slice(i+3,i+6),u=pant(a),w=pant(c),e=G.sub(w,u),t=Math.max(0,Math.min(1,((p[0]-u[0])*e[0]+(p[1]-u[1])*e[1])/(e[0]**2+e[1]**2||1))),q=Math.hypot(u[0]+e[0]*t-p[0],u[1]+e[1]*t-p[1]);if(q>14)continue;pr.push([q,i,a.map((v,k)=>v+(c[k]-v)*t)])}
+  for(const[q,i,z]of pr.sort((a,b)=>a[0]-b[0])){if(q>=d)break;const s=pant(z),r=V3.rayo([s[0],s[1],p[2],p[3]],grupo.children[0]);if(r&&pun(sub(z,r.point.toArray()),ojo)>rad*.02)continue;b=i;bp=z;break}
+  if(b<0)return x;const cl=v=>v.map(n=>Math.round(n*500)).join(),m=new Map();for(let i=0;i<l.length;i+=6)for(const k of[0,3]){const c=cl(l.slice(i+k,i+k+3));m.has(c)?m.get(c).push(i):m.set(c,[i])}const vis=new Set([b]),pi=[b],g=[],dir=i=>{const u=sub(l.slice(i+3,i+6),l.slice(i,i+3)),n=lar(u)||1;return u.map(v=>v/n)};while(pi.length){const i=pi.pop();g.push(l.slice(i,i+3),l.slice(i+3,i+6));for(const k of[0,3]){const n=(m.get(cl(l.slice(i+k,i+k+3)))||[]).filter(j=>!vis.has(j)&&Math.abs(pun(dir(i),dir(j)))>.94);if(n.length===1){vis.add(n[0]);pi.push(n[0])}}}
+  V3.guia(g);return{...(x||{}),p:bp,k:'Arista',arista:bp}};
 const mk=h('div',{id:'mk',hidden:true},h('i'),h('span'));$('w3').append(mk);
-V3.marca=x=>{mk.hidden=!x;if(!x)return;const s=pant(x.p);mk.style.left=s[0]+'px';mk.style.top=s[1]+'px';mk.lastChild.textContent=x.k};
+V3.marca=x=>{if(!x&&guia&&!(Cmd.r&&Cmd.r.p3))V3.guia([]);mk.hidden=!x;if(!x)return;const s=pant(x.p);mk.style.left=s[0]+'px';mk.style.top=s[1]+'px';mk.lastChild.textContent=x.k};
 /* giro libre alrededor del punto pinchado */
 const act=new Map();let g3=null,pz=null,toq=null;const ps=e=>{const r=c3.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,r.width,r.height]},ndc=p=>new T.Vector2(p[0]/p[2]*2-1,1-p[1]/p[3]*2);
 const mm=()=>2*cam.top/$('w3').clientHeight,der=()=>new T.Vector3().setFromMatrixColumn(cam.matrix,0),arrb=()=>new T.Vector3().setFromMatrixColumn(cam.matrix,1);
@@ -83,9 +89,9 @@ const desplaza=(dx,dy)=>{cam.position.addScaledVector(der(),-dx*mm()).addScaledV
 const acerca=(p,k)=>{const q=ndc(p),a=cam.right*q.x,b=cam.top*q.y;cam.alto=Math.max(rad*.005,Math.min(rad*20,cam.top/k));const f=cam.alto/cam.top;cam.position.addScaledVector(der(),a*(1-f)).addScaledVector(arrb(),b*(1-f));V3.tam()};
 c3.addEventListener('pointerdown',e=>{if(!ren||!cen)return;toq=e.button===0?ps(e):null;e.preventDefault();try{c3.setPointerCapture(e.pointerId)}catch{}const p=ps(e);act.set(e.pointerId,p);if(act.size===2){const[a,b]=[...act.values()];pz={d:G.dist(a,b),m:[(a[0]+b[0])/2,(a[1]+b[1])/2]};g3=null;return}
   const pan=e.button===1||e.button===2||e.shiftKey;let c=cen.clone();if(!pan){cam.updateMatrixWorld();const rc=new T.Raycaster();rc.setFromCamera(ndc(p),cam);const i=rc.intersectObject(grupo.children[0]||new T.Group())[0];if(i)c=i.point}g3={p,pan,c}});
-c3.addEventListener('pointermove',e=>{if(!act.has(e.pointerId)){if(Cmd.r&&Cmd.r.p3)V3.marca(V3.punto(ps(e)));else Fem.sobre(ps(e));return}if(toq&&G.dist(toq,ps(e))>5){toq=null;V3.marca()}if(toq&&Cmd.r&&Cmd.r.p3)return;const p=ps(e);act.set(e.pointerId,p);if(pz&&act.size>1){const[a,b]=[...act.values()],d=G.dist(a,b),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];desplaza(m[0]-pz.m[0],m[1]-pz.m[1]);acerca([m[0],m[1],p[2],p[3]],d/pz.d);pz={d,m};return}
+c3.addEventListener('pointermove',e=>{if(!act.has(e.pointerId)){if(Cmd.r&&Cmd.r.p3)V3.marca(V3.pica(ps(e)));else Fem.sobre(ps(e));return}if(toq&&G.dist(toq,ps(e))>5){toq=null;V3.marca()}if(toq&&Cmd.r&&Cmd.r.p3)return;const p=ps(e);act.set(e.pointerId,p);if(pz&&act.size>1){const[a,b]=[...act.values()],d=G.dist(a,b),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];desplaza(m[0]-pz.m[0],m[1]-pz.m[1]);acerca([m[0],m[1],p[2],p[3]],d/pz.d);pz={d,m};return}
   if(!g3)return;const dx=p[0]-g3.p[0],dy=p[1]-g3.p[1];g3.p=p;if(g3.pan)desplaza(dx,dy);else{const q=new T.Quaternion().setFromAxisAngle(arrb(),-dx*.008).multiply(new T.Quaternion().setFromAxisAngle(der(),-dy*.008));cam.position.sub(g3.c).applyQuaternion(q).add(g3.c);cam.quaternion.premultiply(q);cam.up.applyQuaternion(q)}cam.updateMatrix();redraw()});
-c3.addEventListener('pointerup',e=>{const p=toq;toq=null;if(!p||act.size>1||!Cmd.r||!Cmd.r.p3)return;const x=V3.punto(p);if(!x)return aviso('Ahí no hay pieza. Pincha sobre ella.');Cmd.sigue({h:x})});c3.addEventListener('pointerleave',()=>V3.marca());
+c3.addEventListener('pointerup',e=>{const p=toq;toq=null;if(!p||act.size>1||!Cmd.r||!Cmd.r.p3)return;const x=V3.pica(p);if(!x)return aviso('Ahí no hay pieza. Pincha sobre ella.');Cmd.sigue({h:x})});c3.addEventListener('pointerleave',()=>V3.marca());
 for(const n of['pointerup','pointercancel'])c3.addEventListener(n,e=>{act.delete(e.pointerId);if(!act.size)pz=null;g3=null});
 c3.addEventListener('contextmenu',e=>e.preventDefault());
 c3.addEventListener('wheel',e=>{e.preventDefault();if(ren&&cen)acerca(ps(e),Math.exp(-Math.max(-120,Math.min(120,e.deltaY*(e.deltaMode?33:1)))*.0022))},{passive:false});
@@ -96,6 +102,7 @@ $('corte').addEventListener('change',e=>{ladoC=V3.ojo();$('corteV').hidden=['','
 }
 function pan3(){const d=App.doc,r=App.resS||{lista:[]},k=[];
   k.push(elige('Pieza',d.indep?'indep':d.modo,[['indep','Independiente'],['vistas','Unida a las vistas'],['manual','Unida a mis contornos']],Pieza.modo));
+  k.push(h('div',{className:'fila'},h('button',{className:'bt',onclick:()=>Cmd.lanza('acuerdo')},'Acuerdo o chaflán')),...Acu.tarjetas(r.acu));
   if(d.indep){$('p3').replaceChildren(...k,...Pieza.panel(r));return}
   if(d.modo==='vistas')k.push(elige('Sistema',(r.v&&r.v.diedro)||d.diedro,[[1,'Primer diedro (europeo)'],[3,'Tercer diedro']],v=>d.diedro=+v));
   if(d.modo==='vistas'){const vs=d.vs||{},u=r.v&&r.v.sil||{};k.push(h('div',{className:'op'},...S.ROL.map(q=>{const s=u[q],b=s&&s.bb,no=vs[q]&&vs[q].no;return h('div',{className:'cab'},h('span',{},h('strong',{style:'font-weight:600'},S.NOM[q]+' '),h('small',{},b?`${G.num(b[2]-b[0])} × ${G.num(b[3]-b[1])}`:no?'no se usa':vs[q]?'no encaja':'sin elegir')),
