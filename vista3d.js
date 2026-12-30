@@ -20,7 +20,7 @@ V3.ops=(d=App.doc,reg=regs())=>{const dx=S.abre(d);let ops=[],res={avisos:[]};
   res.lista=ops;return res};
 /* ¿sale algún sólido de lo dibujado en el plano? */
 V3.delPlano=()=>{const r=App.res3;return App.doc.indep?!!(r&&!r.error&&(r.lista||[]).length):!!V3.malla};
-let hecho=null;
+let hecho=null,ladoC=[-1,-1,1];
 V3.haz=()=>{
   const d=App.doc,ind=!!d.indep,rp=V3.ops();App.res3=rp;App.vis=rp.v||null;
   if(ind){ // el plano y la pieza van por separado: los cortes del plano salen de sus propias vistas
@@ -33,7 +33,7 @@ V3.haz=()=>{
   if(s){const m=S.malla(s);V3.malla=m;const b=s.boundingBox();rmin=b.min;rmax=b.max;let v=m,a=liso?S.malla(liso):null;V3.base=a||m;const e=$('corte').value;
     if(e==='l'){const MM=ind?r.M:Corte.marcos(),q=Corte.porLinea(M,s,d,MM,!r.M);if(q){v=S.malla(q);q.delete();if(liso){const k=Corte.porLinea(M,liso,d,MM,!r.M);a=S.malla(k);k.delete()}}}
     else if(e==='q'){const MM=ind?null:Corte.marcos(),q=Corte.cuarto(M,s,App.doc,MM,!r.M);v=S.malla(q);q.delete();if(liso){const k=Corte.cuarto(M,liso,App.doc,MM,!r.M);a=S.malla(k);k.delete()}}
-    else if(e!==''){const i=+e,n=[0,0,0];n[i]=i===1?1:-1;const pos=rmin[i]+(rmax[i]-rmin[i])*$('corteV').value/100,q=s.trimByPlane(n,n[i]*pos);v=S.malla(q);q.delete();if(liso){const k=liso.trimByPlane(n,n[i]*pos);a=S.malla(k);k.delete()}}
+    else if(e!==''){const i=+e,n=[0,0,0];n[i]=ladoC[i]>0?-1:1;const pos=rmin[i]+(rmax[i]-rmin[i])*$('corteV').value/100,q=s.trimByPlane(n,n[i]*pos);v=S.malla(q);q.delete();if(liso){const k=liso.trimByPlane(n,n[i]*pos);a=S.malla(k);k.delete()}}
     muestra3(v,a);s.delete();if(liso)liso.delete()}else if(ren){grupo.clear();V3.geo=null;ult=null;redraw()}
   $('m3').textContent=s||!M?(M&&ren?'':$('m3').textContent):r.error||(ind?'La pieza está vacía. Dibuja un contorno cerrado y usa Extruir o Revolucionar.':App.doc.modo==='manual'?'Dibuja un contorno cerrado y usa Extruir o Revolucionar.':'Aún no hay sólido.');
   $('i3').textContent=s?`${[0,1,2].map(i=>G.num(rmax[i]-rmin[i])).join(' × ')} mm`:'';
@@ -87,7 +87,9 @@ for(const n of['pointerup','pointercancel'])c3.addEventListener(n,e=>{act.delete
 c3.addEventListener('contextmenu',e=>e.preventDefault());
 c3.addEventListener('wheel',e=>{e.preventDefault();if(ren&&cen)acerca(ps(e),Math.exp(-Math.max(-120,Math.min(120,e.deltaY*(e.deltaMode?33:1)))*.0022))},{passive:false});
 $('b3').addEventListener('click',e=>{const k=e.target.dataset.c;if(k)V3.vista(k)});
-$('corte').addEventListener('change',e=>{$('corteV').hidden=['','q','l'].includes(e.target.value);V3.haz()});$('corteV').addEventListener('input',()=>V3.pide());
+/* hacia dónde está quien mira, para quitar siempre la mitad de delante */
+V3.ojo=()=>{if(!cam)return[-1,-1,1];cam.updateMatrixWorld();return cam.getWorldDirection(new T.Vector3()).toArray().map(v=>v>0?-1:1)};
+$('corte').addEventListener('change',e=>{ladoC=V3.ojo();$('corteV').hidden=['','q','l'].includes(e.target.value);V3.haz()});$('corteV').addEventListener('input',()=>V3.pide());
 }
 function pan3(){const d=App.doc,r=App.resS||{lista:[]},k=[];
   k.push(elige('Pieza',d.indep?'indep':d.modo,[['indep','Independiente'],['vistas','Unida a las vistas'],['manual','Unida a mis contornos']],Pieza.modo));

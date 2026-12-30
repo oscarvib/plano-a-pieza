@@ -55,8 +55,8 @@ async function calcula(d,av){const t0=Date.now(),m=await mallar(d,av);av('Prepar
     if(c.tipo==='masa')for(const[i,w]of c.w2)Ma[i]+=c.val[0]*1e-3*w/c.A}
   const co=comps(T,N),li=libres(co,N,X,fijo,Ka,L),lib=li.reduce((a,b)=>a+b,0);
   const pon=()=>{new Uint8Array(F.memory.buffer,F.ptr(2),3*N).set(fijo);f64(F.ptr(3),6*N).set(Ka);f64(F.ptr(4),N).set(Ma);f64(F.ptr(5),3*N).set(Fe)};
-  // lo que hace falta para dibujar: nodos de la superficie y sus triángulos
-  const de=new Int32Array(N).fill(-1),nod=[];for(const i of m.f)if(de[i]<0){de[i]=nod.length;nod.push(i)}const tri=new Int32Array(nf*12);for(let q=0;q<nf;q++)[0,3,5,3,1,4,5,4,2,3,4,5].forEach((k,j)=>tri[12*q+j]=de[m.f[6*q+k]]);const saca=(A,n,o=0)=>{const r=new Float32Array(nod.length*n);nod.forEach((i,j)=>{for(let k=0;k<n;k++)r[n*j+k]=A[o+n*i+k]});return r};
+  // para dibujar: triángulos de la superficie; los resultados van en todos los nodos, también los de dentro, para poder seccionar
+  const tri=new Int32Array(nf*12);for(let q=0;q<nf;q++)[0,3,5,3,1,4,5,4,2,3,4,5].forEach((k,j)=>tri[12*q+j]=m.f[6*q+k]);const saca=(A,n,o=0)=>{return Float32Array.from(A.subarray(o,o+N*n))};
   let V=0,mas=0;for(let q=0;q<nf;q++){const a=3*m.f[6*q];V+=m.ar[q]*(X[a]*m.nn[3*q]+X[a+1]*m.nn[3*q+1]+X[a+2]*m.nn[3*q+2])/3}for(const v of Ma)mas+=v;
   const R={tipo:d.tipo,nodos:N,tets:nt,V,masa:(V*mt.ro+mas)*1e3,pos:saca(X,3),tri,caras:m.cara};
   if(d.malla){R.X=X;R.T=T}

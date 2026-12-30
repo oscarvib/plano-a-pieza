@@ -4,7 +4,7 @@ Dibujo mecánico 2D que se levanta a 3D, en el navegador y sin instalar nada.
 
 - Desde alzado, planta y perfil alineados, por extrusión o por revolución
 - Pieza 3D independiente: el plano solo da esbozos para extruir o revolucionar, también sobre una cara del 3D; o unida al plano, si se prefiere
-- Cálculo por elementos finitos de la pieza en el propio navegador: tensiones, deformación y frecuencias propias, con apoyos y cargas puestos sobre sus caras
+- Cálculo por elementos finitos de la pieza en el propio navegador: tensiones, deformación y frecuencias propias, con apoyos y cargas puestos sobre sus caras y secciones para ver las tensiones de dentro
 - Cotas que mandan: al cambiar una medida se mueve el dibujo y el 3D
 - Proyección entre vistas: fija la línea discontinua con Mayús y engancha otro punto
 - Las vistas reconocidas quedan fijas, y se puede elegir a mano cuál es cada una
