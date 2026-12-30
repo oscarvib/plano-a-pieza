@@ -26,6 +26,7 @@ function xform(e,f,{k=1,esp=false,rot=0,eje=0}={}){
   if(e.t==='A'){let a=e.a0,b=e.a1;if(esp){e.a0=nz(2*eje-b);e.a1=nz(2*eje-a)}else{e.a0=nz(a+rot);e.a1=nz(b+rot)}}
   if(e.t==='B'){e.k=(e.k||1)*Math.abs(k);if(esp){e.esp=!e.esp;e.rot=nz(2*eje-(e.rot||0))}else e.rot=nz((e.rot||0)+rot)}
   if(e.t==='T'){e.h*=Math.abs(k);if(!esp)e.rot=(e.rot||0)+rot}
+  if(e.t==='S'&&e.a)e.a*=Math.abs(k);
   if(e.t==='H')e.loops=e.loops.map(l=>l.map(f));
   if(e.t==='D'&&(e.k==='h'||e.k==='v')&&Math.abs(Math.sin(rot))>.999)e.k=e.k==='h'?'v':'h';
   return e;
@@ -161,6 +162,7 @@ function prims(e,esc=1){ // esc = mm de modelo por mm de papel
   if(e.t==='T')return[{k:'t',p:e.p[0],s:e.s,h:e.h,rot:e.rot||0,al:e.al||'l'}];
   if(e.t==='H')return rayado(e);
   if(e.t==='P')return e.ps;
+  if(e.t==='S')return Sold.prims(e,esc);
   if(e.t!=='D')return[];
   const h=(e.h||3)*esc,f=2.6*esc,o=[],s=textoCota(e),lin=(a,b)=>o.push({k:'l',pts:[a,b]});
   const fl=(p,u)=>{const n=[-u[1],u[0]],q=add(p,u,-f);o.push({k:'f',pts:[p,add(q,n,f*.17),add(q,n,-f*.17)]})};
