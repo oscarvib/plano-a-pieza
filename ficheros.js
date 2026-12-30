@@ -4,8 +4,8 @@ const Fich={};
 let dl=null;if(window.claude&&claude.use)Promise.resolve(claude.use('downloads')).then(d=>dl=d,()=>{});
 const base=()=>(App.doc.hoja.caj.titulo||'pieza').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w -]/g,'').trim()||'pieza';
 async function guarda(ext,data,nom){let n=(nom?String(nom).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w -]/g,'').trim()||'bloque':base())+'.'+ext;
-  if(window.claude&&claude.use){dl=dl||await claude.use('downloads');if(!dl)return aviso('Aquí no se pueden descargar ficheros. Abre la página en claude.ai desde un navegador.');if(ext==='dxf')n+='.txt';
-    try{await dl.save({filename:n,data});aviso(ext==='dxf'?'Guardado como .dxf.txt. Quítale el «.txt» al nombre y ya se abre en cualquier CAD.':'Guardado: '+n,8000)}catch(e){aviso(e&&e.code==='declined'?'Descarga cancelada.':'No se pudo guardar el fichero ('+((e&&e.code)||'error')+').')}return}
+  if(window.claude&&claude.use){dl=dl||await claude.use('downloads');if(!dl)return aviso('Aquí no se pueden descargar ficheros. Abre la página en claude.ai desde un navegador.');const tx=ext==='dxf'||ext==='bdf';if(tx)n+='.txt';
+    try{await dl.save({filename:n,data});aviso(tx?`Guardado como .${ext}.txt. Quítale el «.txt» al nombre para abrirlo en otro programa.`:'Guardado: '+n,8000)}catch(e){aviso(e&&e.code==='declined'?'Descarga cancelada.':'No se pudo guardar el fichero ('+((e&&e.code)||'error')+').')}return}
   const u=URL.createObjectURL(new Blob([data]));const a=h('a',{href:u,download:n});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 const todo=()=>[...pintables().filter(e=>!e.ab).map(e=>({g:e.gr||App.doc.capas[e.la].g,lt:LT[App.doc.capas[e.la].lt],ps:G.prims(e,esc())})),...hojaPrims().prims.map(q=>({g:q.g,lt:[],ps:[q]}))];
 const papel=()=>{const s=App.doc.hoja,[w,al]=FMT[s.fmt],k=s.esc;return{w,al,P:p=>[(p[0]-s.x)*k,(p[1]-s.y)*k],k}};

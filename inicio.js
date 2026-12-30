@@ -29,7 +29,7 @@ addEventListener('keydown',e=>{
   if(e.key==='Delete'&&vacio&&!Cmd.g){e.preventDefault();return borraSel()}
   if(!c&&!e.altKey&&e.target!==$('cmd')&&e.key.length===1&&e.target.tagName!=='BUTTON')$('cmd').focus({preventScroll:true});
 });
-window.verModo=m=>{$('visores').className='v'+m;document.querySelector('main').className='m'+m;V3.marca&&V3.marca();document.querySelectorAll('#modos button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===m)));mide()};
+window.verModo=m=>{$('visores').className='v'+(m==='f'?'3':m);document.querySelector('main').className=m==='f'?'m3 mf':'m'+m;V3.marca&&V3.marca();document.querySelectorAll('#modos button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===m)));mide();Fem.modo()};
 $('modos').onclick=e=>{if(e.target.dataset.v){verModo(e.target.dataset.v);if(e.target.dataset.v!=='2')V3.vista(V3.dir||'iso')}};
 let primera=true;function mide(){const w=$('w2'),a=w.clientWidth,b=w.clientHeight;if(a&&b&&(a!==W||b!==H||primera)){const cen=primera||W<2?null:aM(W/2,H/2),z=Math.min(a/W,b/H);W=a;H=b;dpr=devicePixelRatio||1;cv.width=a*dpr;cv.height=b*dpr;if(cen){App.v.z*=z;App.v.x=cen[0]-W/2/App.v.z;App.v.y=cen[1]-H/2/App.v.z}else if(App.doc)encuadra();primera=false;pintaYa()}V3.tam()}
 const ro=new ResizeObserver(mide);ro.observe($('w2'));ro.observe($('w3'));

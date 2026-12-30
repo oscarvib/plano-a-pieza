@@ -1,0 +1,4 @@
+fTetWild (Fast Tetrahedral Meshing in the Wild), Yixin Hu, Teseo Schneider, Bolun Wang, Denis Zorin y Daniele Panozzo.
+Licencia Mozilla Public License 2.0: https://www.mozilla.org/MPL/2.0/
+Compilación usada: float-tetwild-wasm 0.2.0 (npm). Código fuente: https://github.com/loumalouomega/fTetWild
+Está en fem_malla.js. Se ha cambiado solo el cargador; los cambios se ven en fem/monta.py.

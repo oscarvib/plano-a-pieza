@@ -4,6 +4,7 @@ Dibujo mecánico 2D que se levanta a 3D, en el navegador y sin instalar nada.
 
 - Desde alzado, planta y perfil alineados, por extrusión o por revolución
 - Pieza 3D independiente: el plano solo da esbozos para extruir o revolucionar, también sobre una cara del 3D; o unida al plano, si se prefiere
+- Cálculo por elementos finitos de la pieza en el propio navegador: tensiones, deformación y frecuencias propias, con apoyos y cargas puestos sobre sus caras
 - Cotas que mandan: al cambiar una medida se mueve el dibujo y el 3D
 - Proyección entre vistas: fija la línea discontinua con Mayús y engancha otro punto
 - Las vistas reconocidas quedan fijas, y se puede elegir a mano cuál es cada una
@@ -41,6 +42,10 @@ También funciona abriendo `index.html` con doble clic, aunque así no se puede 
 | `app.js`, `ordenes.js` | Lienzo, paneles y órdenes de dibujo |
 | `vista3d.js` | Visor 3D, operaciones y masas |
 | `pieza.js` | Pieza independiente del plano: esbozos y operaciones |
+| `fem.js` | Pestaña Cálculo: material, apoyos, cargas y resultados |
+| `fem_trab.js` | Mallado, cargas y resolución, en segundo plano |
+| `fem_nucleo.js` | Resolvedor compilado a WebAssembly; su código está en `fem/fem.cpp` |
+| `fem_malla.js` | Mallador fTetWild compilado a WebAssembly |
 | `ficheros.js` | Lectura y escritura de ficheros |
 | `paso.js`, `occ.js` | Exportación a STEP; `occ.js` solo se carga al usarla |
 | `ejemplos.js`, `inicio.js` | Piezas de ejemplo y arranque |

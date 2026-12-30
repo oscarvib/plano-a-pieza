@@ -38,7 +38,7 @@ header details{position:relative}
 <details><summary>Ejemplos</summary><div class="menu" id="mEjemplos"></div></details>
 <button id="bDes" title="Deshacer (Ctrl+Z)">Deshacer</button><button id="bReh" title="Rehacer (Ctrl+Y)">Rehacer</button>
 <button id="bEnc" title="Encuadrar todo (Z)">Encuadrar</button>
-<div id="modos" role="group" aria-label="Vista"><button data-v="2">Plano</button><button data-v="23">Plano y 3D</button><button data-v="3">3D</button></div>
+<div id="modos" role="group" aria-label="Vista"><button data-v="2">Plano</button><button data-v="23">Plano y 3D</button><button data-v="3">3D</button><button data-v="f">Cálculo</button></div>
 <button id="bPanel" title="Mostrar u ocultar el panel">Panel</button>
 </header>
 <style>
@@ -84,6 +84,9 @@ main{display:grid;grid-template-columns:auto minmax(0,1fr) auto;min-height:0;pos
 .bm{min-height:32px;padding:0 8px;border:1px solid var(--linea);border-radius:4px;background:var(--bg)}.bm:hover{border-color:var(--azt)}
 .op summary{cursor:pointer;color:var(--sua);min-height:28px;display:list-item;align-content:center}.op .cab button{min-width:32px;min-height:32px}
 .esb{grid-template-columns:64px minmax(0,1fr);align-items:center}.mini{width:64px;height:56px}.mini path{fill:var(--zona);fill-rule:evenodd;stroke:var(--ink);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.mf .s3,main:not(.mf) .sF{display:none}#pFem>strong{font-weight:600;margin-top:8px}
+#ley{position:absolute;left:12px;bottom:36px;background:color-mix(in srgb,var(--bg) 88%,transparent);border:1px solid var(--linea);border-radius:5px;padding:8px 10px;display:grid;gap:6px;font-size:13px;pointer-events:none;max-width:210px}#ley[hidden]{display:none}@media(max-width:820px){#ley{padding:5px 7px;font-size:12px;max-width:150px}#ley .lb{height:96px!important}}#ley .lb{display:flex;gap:8px;height:170px}#ley i{width:16px;border-radius:3px}#ley .lb div{display:flex;flex-direction:column;justify-content:space-between;font-variant-numeric:tabular-nums}
+.modos{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.modos th{font-weight:500;color:var(--sua);text-align:right;padding:2px 4px}.modos td{text-align:right;padding:0 4px;border-top:1px solid var(--linea);cursor:pointer}.modos button{min-width:36px;min-height:32px}.modos tr.on{background:var(--az);color:#fff}.modos th:first-child,.modos td:first-child{text-align:left}
 #panel input.vinc{color:var(--sua)!important;background:var(--zona)!important;border-style:dashed!important}
 input[type=checkbox]{width:18px;height:18px;accent-color:var(--az)}
 dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-variant-numeric:tabular-nums}dt{color:var(--sua)}dd{margin:0;text-align:right}
@@ -102,6 +105,7 @@ dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-varian
 <section class="s2"><h2>Bloques</h2><div class="cu" id="pBloq"></div></section>
 <section class="s2"><h2>Capas</h2><div id="pCapas" style="padding:0 6px"></div></section>
 <section class="s2"><h2>Hoja y cajetín</h2><div class="cu" id="pHoja"></div></section>
+<section class="sF"><h2>Cálculo por elementos finitos</h2><div class="cu" id="pFem"></div></section>
 <section class="s3"><h2>Masa e inercia</h2><div class="cu" id="pMasa"></div></section>
 </aside>
 </main>
@@ -141,6 +145,7 @@ dialog h2{font:600 20px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 10px}dia
 <script src="bloques.js"></script>
 <script src="vista3d.js"></script>
 <script src="pieza.js"></script>
+<script src="fem.js"></script>
 <script src="paso.js"></script>
 <script src="ficheros.js"></script>
 <script src="inicio.js"></script>

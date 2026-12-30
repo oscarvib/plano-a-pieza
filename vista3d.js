@@ -6,7 +6,7 @@ const redraw=()=>{if(ren&&!V3.p)V3.p=requestAnimationFrame(()=>{V3.p=0;const d=n
 V3.redraw=redraw;
 V3.inicia=async()=>{
   try{if(!T)throw 0;ren=new T.WebGLRenderer({canvas:c3,antialias:true,alpha:true,preserveDrawingBuffer:true})}catch{ren=null;$('m3').textContent='Este navegador no puede mostrar gráficos 3D. El plano y la masa siguen funcionando.'}
-  if(ren){esc3=new T.Scene();cam=new T.OrthographicCamera(-1,1,1,-1,.1,1e5);cam.up.set(0,0,1);grupo=new T.Group();guia=new T.Group();esc3.add(grupo,guia,new T.HemisphereLight(0xffffff,0x8894c0,.75));luz=new T.DirectionalLight(0xffffff,.55);esc3.add(luz,luz.target)}
+  if(ren){esc3=new T.Scene();cam=new T.OrthographicCamera(-1,1,1,-1,.1,1e5);cam.up.set(0,0,1);grupo=new T.Group();guia=new T.Group();V3.capaF=new T.Group();for(const n of['cond','res'])V3.capaF.add(V3.capaF[n]=new T.Group());esc3.add(grupo,guia,V3.capaF,new T.HemisphereLight(0xffffff,0x8894c0,.75));luz=new T.DirectionalLight(0xffffff,.55);esc3.add(luz,luz.target)}
   try{M=await crearManifold()}catch(e){console.error(e);$('m3').textContent='No se pudo cargar el núcleo de sólidos en este navegador.';return}
   V3.pide(true)};
 V3.tam=()=>{if(!ren)return;const w=$('w3').clientWidth,q=$('w3').clientHeight;if(!w||!q)return;ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.setSize(w,q,false);const a=w/q,s=cam.alto||rad*1.3;cam.left=-s*a;cam.right=s*a;cam.top=s;cam.bottom=-s;cam.updateProjectionMatrix();redraw()};
@@ -25,19 +25,19 @@ V3.haz=()=>{
   const d=App.doc,ind=!!d.indep,rp=V3.ops();App.res3=rp;App.vis=rp.v||null;
   if(ind){ // el plano y la pieza van por separado: los cortes del plano salen de sus propias vistas
     App.proy=null;if(M&&!rp.error&&Object.values(d.cortes||{}).some(c=>c&&c.tipo!=='no')){let s=null;try{s=S.solido(M,rp.lista.filter(o=>!o.rosca));if(s)App.proy=Corte.calcula(M,s,d,Corte.marcos(),!rp.M)}catch(e){console.error(e);App.proy={vistas:{},avisos:['No he podido sacar el corte de esta pieza.']}}finally{if(s)s.delete()}}
-    const cl=M&&ren?JSON.stringify([d.pieza,d.ros3,$('corte').value,$('corteV').value,tema.osc,$('corte').value==='l'?d.cortes:0]):null;if(cl&&cl===hecho){pan3();panMasa();panCorte();pinta();return}hecho=cl}else hecho=null;
+    const cl=M&&ren?JSON.stringify([d.pieza,d.ros3,$('corte').value,$('corteV').value,tema.osc,$('corte').value==='l'?d.cortes:0]):null;if(cl&&cl===hecho){pan3();panMasa();panCorte();pinta();Fem.cambia();return}hecho=cl}else hecho=null;
   const r=ind?Pieza.res():rp;App.resS=r;let s=null,liso=null; // liso: el sólido sin hélices, para dibujar solo las aristas de la pieza
   if(!r.error&&M){try{s=S.solido(M,r.lista.filter(o=>!o.rosca));V3.vol=s?s.volume():0;const ro=r.lista.filter(o=>o.rosca&&!o.off);if(s&&ro.length&&d.ros3!=='simple'){const x=Rosca.talla(M,s,ro);if(x!==s){liso=s;s=x}}}catch(e){console.error(e);r.error='No he podido construir el sólido con estas operaciones.'}}
-  V3.malla=null;V3.err=r.error;if(!ind)App.proy=null;
+  V3.malla=V3.base=null;V3.err=r.error;if(!ind)App.proy=null;
   if(s&&!ind&&d.cortes){try{App.proy=Corte.calcula(M,liso||s,d,Corte.marcos(),!r.M)}catch(e){console.error(e);App.proy={vistas:{},avisos:['No he podido sacar el corte de esta pieza.']}}}
-  if(s){const m=S.malla(s);V3.malla=m;const b=s.boundingBox();rmin=b.min;rmax=b.max;let v=m,a=liso?S.malla(liso):null;const e=$('corte').value;
+  if(s){const m=S.malla(s);V3.malla=m;const b=s.boundingBox();rmin=b.min;rmax=b.max;let v=m,a=liso?S.malla(liso):null;V3.base=a||m;const e=$('corte').value;
     if(e==='l'){const MM=ind?r.M:Corte.marcos(),q=Corte.porLinea(M,s,d,MM,!r.M);if(q){v=S.malla(q);q.delete();if(liso){const k=Corte.porLinea(M,liso,d,MM,!r.M);a=S.malla(k);k.delete()}}}
     else if(e==='q'){const MM=ind?null:Corte.marcos(),q=Corte.cuarto(M,s,App.doc,MM,!r.M);v=S.malla(q);q.delete();if(liso){const k=Corte.cuarto(M,liso,App.doc,MM,!r.M);a=S.malla(k);k.delete()}}
     else if(e!==''){const i=+e,n=[0,0,0];n[i]=i===1?1:-1;const pos=rmin[i]+(rmax[i]-rmin[i])*$('corteV').value/100,q=s.trimByPlane(n,n[i]*pos);v=S.malla(q);q.delete();if(liso){const k=liso.trimByPlane(n,n[i]*pos);a=S.malla(k);k.delete()}}
     muestra3(v,a);s.delete();if(liso)liso.delete()}else if(ren){grupo.clear();V3.geo=null;ult=null;redraw()}
   $('m3').textContent=s||!M?(M&&ren?'':$('m3').textContent):r.error||(ind?'La pieza está vacía. Dibuja un contorno cerrado y usa Extruir o Revolucionar.':App.doc.modo==='manual'?'Dibuja un contorno cerrado y usa Extruir o Revolucionar.':'Aún no hay sólido.');
   $('i3').textContent=s?`${[0,1,2].map(i=>G.num(rmax[i]-rmin[i])).join(' × ')} mm`:'';
-  pan3();panMasa();panCorte();pinta()};
+  pan3();panMasa();panCorte();pinta();Fem.cambia()};
 function muestra3(m,ar){if(!ren)return;V3.geo={m};
   const n=m.t.length,pos=new Float32Array(n*3),nor=new Float32Array(n*3),fn=[],mapa=new Map(),clave=i=>`${Math.round(m.v[i*3]*1e3)},${Math.round(m.v[i*3+1]*1e3)},${Math.round(m.v[i*3+2]*1e3)}`;
   for(let i=0;i<n;i+=3){const p=[0,1,2].map(k=>new T.Vector3().fromArray(m.v,m.t[i+k]*3)),v=new T.Vector3().crossVectors(p[1].clone().sub(p[0]),p[2].clone().sub(p[0]));fn.push(v);for(let k=0;k<3;k++){p[k].toArray(pos,(i+k)*3);const c=clave(m.t[i+k]);mapa.has(c)?mapa.get(c).push(i/3):mapa.set(c,[i/3])}}
@@ -67,8 +67,9 @@ function caraDe(f){const g=V3.geo,{v,t}=g.m,c=g.c||(g.c=S.caras3D(g.m)),N=c.N;if
     esq.forEach((i,j)=>{pts.push({k:'Esquina',p:L[i]});const o=esq[(j+1)%esq.length],a=L[i],b=L[o],med=a.map((x,k)=>(x+b[k])/2);let recta=true;for(let q=(i+1)%m;q!==o&&recta;q=(q+1)%m){const u=sub(L[q],a),w=sub(b,a),z=pun(u,w)/(pun(w,w)||1);if(lar(sub(u,w.map(x=>x*z)))>.02)recta=false}if(recta&&esq.length>1)pts.push({k:'Medio',p:med})})}
   if(!curva){const e=Pieza.ejes(n),x=[1/0,-1/0,1/0,-1/0];for(const i of bor.keys()){const p=Q(i),a=pun(p,e.U),b=pun(p,e.V);x[0]=Math.min(x[0],a);x[1]=Math.max(x[1],a);x[2]=Math.min(x[2],b);x[3]=Math.max(x[3],b)}const w=pun(Q(t[f*3]),n),a=(x[0]+x[1])/2,b=(x[2]+x[3])/2;pts.push({k:'Centro de la cara',p:[0,1,2].map(k=>a*e.U[k]+b*e.V[k]+w*n[k])})}
   return{n,plana:!curva,pts,s}}
+V3.radio=()=>rad;V3.verPieza=v=>{if(grupo)grupo.visible=v};V3.rayo=(p,o)=>{cam.updateMatrixWorld();const rc=new T.Raycaster();rc.setFromCamera(ndc(p),cam);return rc.intersectObject(o)[0]};
 let ulc=null;V3.punto=p=>{if(!V3.geo||!grupo.children[0])return null;cam.updateMatrixWorld();const rc=new T.Raycaster();rc.setFromCamera(ndc(p),cam);const h=rc.intersectObject(grupo.children[0])[0];if(!h)return null;
-  if(!ulc||ulc.g!==V3.geo||!ulc.c.s.has(h.faceIndex))ulc={g:V3.geo,c:caraDe(h.faceIndex)};const c=ulc.c,r={p:h.point.toArray(),n:c.n,plana:c.plana,k:c.plana?'Cara plana':'Cara curva'};let d=14;
+  if(!ulc||ulc.g!==V3.geo||!ulc.c.s.has(h.faceIndex))ulc={g:V3.geo,c:caraDe(h.faceIndex)};const c=ulc.c,r={p:h.point.toArray(),o:h.point.toArray(),n:c.n,plana:c.plana,k:c.plana?'Cara plana':'Cara curva'};let d=14;
   for(const q of c.pts){let x=G.dist(pant(q.p),p);if(q.aro)for(const a of q.aro)x=Math.min(x,G.dist(pant(a),p));if(x<d){d=x;r.p=q.p;r.k=q.k}}return r};
 const mk=h('div',{id:'mk',hidden:true},h('i'),h('span'));$('w3').append(mk);
 V3.marca=x=>{mk.hidden=!x;if(!x)return;const s=pant(x.p);mk.style.left=s[0]+'px';mk.style.top=s[1]+'px';mk.lastChild.textContent=x.k};
@@ -79,7 +80,7 @@ const desplaza=(dx,dy)=>{cam.position.addScaledVector(der(),-dx*mm()).addScaledV
 const acerca=(p,k)=>{const q=ndc(p),a=cam.right*q.x,b=cam.top*q.y;cam.alto=Math.max(rad*.005,Math.min(rad*20,cam.top/k));const f=cam.alto/cam.top;cam.position.addScaledVector(der(),a*(1-f)).addScaledVector(arrb(),b*(1-f));V3.tam()};
 c3.addEventListener('pointerdown',e=>{if(!ren||!cen)return;toq=e.button===0?ps(e):null;e.preventDefault();try{c3.setPointerCapture(e.pointerId)}catch{}const p=ps(e);act.set(e.pointerId,p);if(act.size===2){const[a,b]=[...act.values()];pz={d:G.dist(a,b),m:[(a[0]+b[0])/2,(a[1]+b[1])/2]};g3=null;return}
   const pan=e.button===1||e.button===2||e.shiftKey;let c=cen.clone();if(!pan){cam.updateMatrixWorld();const rc=new T.Raycaster();rc.setFromCamera(ndc(p),cam);const i=rc.intersectObject(grupo.children[0]||new T.Group())[0];if(i)c=i.point}g3={p,pan,c}});
-c3.addEventListener('pointermove',e=>{if(!act.has(e.pointerId)){if(Cmd.r&&Cmd.r.p3)V3.marca(V3.punto(ps(e)));return}if(toq&&G.dist(toq,ps(e))>5){toq=null;V3.marca()}if(toq&&Cmd.r&&Cmd.r.p3)return;const p=ps(e);act.set(e.pointerId,p);if(pz&&act.size>1){const[a,b]=[...act.values()],d=G.dist(a,b),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];desplaza(m[0]-pz.m[0],m[1]-pz.m[1]);acerca([m[0],m[1],p[2],p[3]],d/pz.d);pz={d,m};return}
+c3.addEventListener('pointermove',e=>{if(!act.has(e.pointerId)){if(Cmd.r&&Cmd.r.p3)V3.marca(V3.punto(ps(e)));else Fem.sobre(ps(e));return}if(toq&&G.dist(toq,ps(e))>5){toq=null;V3.marca()}if(toq&&Cmd.r&&Cmd.r.p3)return;const p=ps(e);act.set(e.pointerId,p);if(pz&&act.size>1){const[a,b]=[...act.values()],d=G.dist(a,b),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];desplaza(m[0]-pz.m[0],m[1]-pz.m[1]);acerca([m[0],m[1],p[2],p[3]],d/pz.d);pz={d,m};return}
   if(!g3)return;const dx=p[0]-g3.p[0],dy=p[1]-g3.p[1];g3.p=p;if(g3.pan)desplaza(dx,dy);else{const q=new T.Quaternion().setFromAxisAngle(arrb(),-dx*.008).multiply(new T.Quaternion().setFromAxisAngle(der(),-dy*.008));cam.position.sub(g3.c).applyQuaternion(q).add(g3.c);cam.quaternion.premultiply(q);cam.up.applyQuaternion(q)}cam.updateMatrix();redraw()});
 c3.addEventListener('pointerup',e=>{const p=toq;toq=null;if(!p||act.size>1||!Cmd.r||!Cmd.r.p3)return;const x=V3.punto(p);if(!x)return aviso('Ahí no hay pieza. Pincha sobre ella.');Cmd.sigue({h:x})});c3.addEventListener('pointerleave',()=>V3.marca());
 for(const n of['pointerup','pointercancel'])c3.addEventListener(n,e=>{act.delete(e.pointerId);if(!act.size)pz=null;g3=null});
