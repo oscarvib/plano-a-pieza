@@ -2,8 +2,11 @@
 const V3=window.V3={};
 {
 const T=window.THREE,c3=$('c3');let ren,esc3,cam,grupo,guia,luz,M=null,rad=100,cen=null,t=0,ult=null,rmin=null,rmax=null;
-const redraw=()=>{if(ren&&!V3.p)V3.p=requestAnimationFrame(()=>{V3.p=0;const d=new T.Vector3();cam.getWorldDirection(d);luz.position.copy(cam.position).addScaledVector(cam.up,rad*.8).addScaledVector(new T.Vector3().crossVectors(d,cam.up),-rad*.6);luz.target.position.copy(cen||new T.Vector3());luz.target.updateMatrixWorld();ren.render(esc3,cam)})};
+const redraw=()=>{if(ren&&!V3.p)V3.p=requestAnimationFrame(()=>{V3.p=0;const d=new T.Vector3();cam.getWorldDirection(d);luz.position.copy(cam.position).addScaledVector(cam.up,rad*.8).addScaledVector(new T.Vector3().crossVectors(d,cam.up),-rad*.6);luz.target.position.copy(cen||new T.Vector3());luz.target.updateMatrixWorld();ren.render(esc3,cam);triada()})};
 V3.redraw=redraw;
+/* ejes X, Y y Z en la esquina: giran con la vista; la letra está en el sentido positivo. Se pinta delante el que viene hacia quien mira */
+const tri3=document.createElementNS('http://www.w3.org/2000/svg','svg');tri3.id='tri3';tri3.setAttribute('viewBox','-50 -50 100 100');tri3.setAttribute('role','img');tri3.setAttribute('aria-label','Ejes X, Y y Z');$('w3').append(tri3);
+function triada(){const q=cam.quaternion.clone().invert();tri3.innerHTML=['X','Y','Z'].map((l,i)=>({l,v:new T.Vector3(+(i===0),+(i===1),+(i===2)).applyQuaternion(q)})).sort((a,b)=>a.v.z-b.v.z).map(({l,v})=>{const x=(v.x*36).toFixed(1),y=(-v.y*36).toFixed(1);return`<g class="e${l}"><line x1="0" y1="0" x2="${x}" y2="${y}"/><circle cx="${x}" cy="${y}" r="10"/><text x="${x}" y="${y}">${l}</text></g>`}).join('')}
 V3.inicia=async()=>{
   try{if(!T)throw 0;ren=new T.WebGLRenderer({canvas:c3,antialias:true,alpha:true,preserveDrawingBuffer:true})}catch{ren=null;$('m3').textContent='Este navegador no puede mostrar gráficos 3D. El plano y la masa siguen funcionando.'}
   if(ren){esc3=new T.Scene();cam=new T.OrthographicCamera(-1,1,1,-1,.1,1e5);cam.up.set(0,0,1);grupo=new T.Group();guia=new T.Group();V3.capaF=new T.Group();for(const n of['cond','res'])V3.capaF.add(V3.capaF[n]=new T.Group());esc3.add(grupo,guia,V3.capaF,new T.HemisphereLight(0xffffff,0x8894c0,.75));luz=new T.DirectionalLight(0xffffff,.55);esc3.add(luz,luz.target)}
