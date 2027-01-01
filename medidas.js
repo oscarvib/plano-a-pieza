@@ -16,10 +16,11 @@ function grupos(doc,reg){const v=S.detectar(doc,reg),M=v&&S.marcos(v),g=[];
   reg.siluetas.filter(s=>!s.padre&&!g.some(q=>enCaja(q.b,s.bb))).forEach((s,n)=>g.push({k:'s'+n,b:s.bb,ej:['x'+n,'y'+n],s:[1,1],o:[0,0]}));
   if(!g.length)g.push({k:'todo',b:[0,0,0,0],ej:['x','y'],s:[1,1],o:[0,0]});return{g,M}}
 const centro=e=>{if(e.t==='D')return e.k==='dia'||e.k==='rad'||e.k==='ang'?e.p[0]:[(e.p[0][0]+e.p[1][0])/2,(e.p[0][1]+e.p[1][1])/2];if(e.c)return e.c;const b=G.bbox(e);return[(b[0]+b[2])/2,(b[1]+b[3])/2]};
-Medidas.valor=e=>e.k==='h'?Math.abs(e.p[1][0]-e.p[0][0]):e.k==='v'?Math.abs(e.p[1][1]-e.p[0][1]):e.k==='ang'?null:G.dist(e.p[0],e.p[1])*(e.k==='dia'?2:1);
+Medidas.valor=e=>e.k==='h'?Math.abs(e.p[1][0]-e.p[0][0]):e.k==='v'?Math.abs(e.p[1][1]-e.p[0][1]):e.k==='ang'?(App.doc.edit?Restr.valor(e):null):G.dist(e.p[0],e.p[1])*(e.k==='dia'?2:1);
 
 /* cambia la cota id al valor nuevo. Devuelve {error} o {doc,otras} sin tocar el original */
 Medidas.cambia=(doc0,id,val)=>{
+  if(doc0.edit)return Restr.cambia(doc0,id,val); // dentro de un esbozo manda el motor de restricciones
   const doc=JSON.parse(JSON.stringify(doc0)),cota=doc.ents.find(e=>e.id===id);if(!cota||cota.t!=='D')return{error:'Eso no es una cota.'};
   if(cota.k==='ang')return{error:'Las cotas de ángulo todavía no mueven el dibujo. Cambia el ángulo de la línea en «Selección».'};
   if(!(val>0))return{error:'La medida tiene que ser mayor que 0.'};

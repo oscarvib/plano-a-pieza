@@ -223,6 +223,6 @@ function alargar(e,p,otros){
 }
 function desfase(e,d,p){const n=clone(e);delete n.id;delete n.ros;delete n.prof;delete n.lg;if(e.t==='L'){const u=uni(sub(e.p[1],e.p[0])),k=[-u[1],u[0]],s=(p[0]-e.p[0][0])*k[0]+(p[1]-e.p[0][1])*k[1]>=0?d:-d;n.p=e.p.map(q=>add(q,k,s));return n}if(e.t==='C'||e.t==='A'){n.r=e.r+(dist(p,e.c)>e.r?d:-d);return n.r>1e-6?n:null}return null}
 function arco3(a,b,c,la){const d=2*(a[0]*(b[1]-c[1])+b[0]*(c[1]-a[1])+c[0]*(a[1]-b[1]));if(Math.abs(d)<1e-9)return null;const q=p=>p[0]*p[0]+p[1]*p[1],o=[(q(a)*(b[1]-c[1])+q(b)*(c[1]-a[1])+q(c)*(a[1]-b[1]))/d,(q(a)*(c[0]-b[0])+q(b)*(a[0]-c[0])+q(c)*(b[0]-a[0]))/d];let x=ang(o,a),y=ang(o,b),z=ang(o,c);if(nz(y-x)>nz(z-x))[x,z]=[z,x];return A(o,dist(o,a),x,z,la)}
-Object.assign(G,{abre,deBloque,aBloque,TAU,nz,dist,add,sub,uni,ang,pol,L,C,A,span,ends,inArc,clone,xform,mover,girar,escalar,simetria,inter,par,punto,trozo,cerca,pip,area,caja,bbox,regiones,enCara,caraEn,semilla,num,textoCota,prims,dAEnt,empalme,chaflan,recortar,alargar,desfase,arco3});
+Object.assign(G,{abre,deBloque,aBloque,TAU,nz,dist,add,sub,uni,ang,pol,L,C,A,span,ends,inArc,clone,xform,mover,girar,escalar,simetria,inter,par,punto,trozo,cerca,pip,area,caja,bbox,regiones,enCara,caraEn,semilla,num,textoCota,angCota,prims,dAEnt,empalme,chaflan,recortar,alargar,desfase,arco3});
 }
 if(typeof module!=='undefined')module.exports=G;

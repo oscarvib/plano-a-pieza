@@ -6,6 +6,7 @@ Dibujo mecánico 2D que se levanta a 3D, en el navegador y sin instalar nada.
 - Pieza 3D independiente: el plano solo da esbozos para extruir o revolucionar, también sobre una cara del 3D; o unida al plano, si se prefiere
 - Cálculo por elementos finitos de la pieza en el propio navegador: tensiones, deformación y frecuencias propias, con apoyos y cargas puestos sobre sus caras y secciones para ver las tensiones de dentro
 - Acuerdos y chaflanes en las aristas del 3D, también en el encuentro de dos cilindros; los empalmes dibujados ahí los coge el 3D
+- Pieza 3D por esbozos: planos de referencia o caras planas, referencias tomadas del 3D, cotas que mandan y extrusiones o revoluciones encadenadas
 - Símbolos de soldadura UNE-EN ISO 2553 y cordones en sección
 - Cotas que mandan: al cambiar una medida se mueve el dibujo y el 3D
 - Proyección entre vistas: fija la línea discontinua con Mayús y engancha otro punto
@@ -49,6 +50,8 @@ También funciona abriendo `index.html` con doble clic, aunque así no se puede 
 | `fem_nucleo.js` | Resolvedor compilado a WebAssembly; su código está en `fem/fem.cpp` |
 | `fem_malla.js` | Mallador fTetWild compilado a WebAssembly |
 | `soldadura.js` | Símbolos de soldadura y cordones |
+| `esbozo.js` | Planos de referencia y esbozos de la pieza |
+| `restric.js` | Motor de cotas y restricciones del esbozo |
 | `acuerdos.js` | Acuerdos y chaflanes de la pieza |
 | `ficheros.js` | Lectura y escritura de ficheros |
 | `paso.js`, `occ.js` | Exportación a STEP; `occ.js` solo se carga al usarla |

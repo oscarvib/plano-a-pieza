@@ -9,7 +9,7 @@ addEventListener('pointerdown',e=>{if(!e.target.closest('header details'))cierra
 $('fich').onchange=e=>{const f=e.target.files[0];if(f)Fich.abre(f);e.target.value=''};
 $('fichB').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)Bloq.carga(f)};
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)Fich.abre(f)});
-$('bDes').onclick=deshacer;$('bReh').onclick=rehacer;$('bEnc').onclick=()=>{encuadra();V3.vista(V3.dir||'iso')};$('bPanel').onclick=()=>{$('panel').hidden=!$('panel').hidden};
+$('bDes').onclick=deshacer;$('bReh').onclick=rehacer;$('bEnc').onclick=()=>{App.doc.edit?Esb.encuadra():encuadra();V3.vista(V3.dir||'iso')};$('bPanel').onclick=()=>{$('panel').hidden=!$('panel').hidden};
 $('bCerrar').onclick=()=>$('ayuda').close();
 $('tAyuda').append(...[['25','Distancia hacia donde apunta el cursor'],['40;15','Desplazamiento X;Y desde el punto anterior (también 40,15)'],['30<45','Distancia y ángulo'],['#40;15','Coordenada absoluta'],['Intro, espacio o botón derecho','Aceptar; sin orden, repite la última'],['Doble clic en una cota','Cambiar su medida y mover el dibujo'],['Mayús (pulsar y soltar)','Fijar la línea de proyección para enganchar otro punto; otra vez, soltarla'],['Esc','Cancelar'],['Supr','Borrar la selección'],['F3 / F8 / F9','Referencias / ortogonal / rejilla'],['F4','Pararse en medidas y cotas que ya existen'],['Rueda','Zoom al cursor; pulsada, encuadre'],['Ventana hacia la izquierda','Elige también lo que solo toca'],['X;Y;Z','Punto de la pieza, cuando una orden lo pide en el 3D'],['En el 3D','Arrastra para girar sobre el punto pinchado; Mayús o botón derecho desplaza'],...Object.values(ORD).filter(Boolean).map(o=>[o.a.toUpperCase(),o.n])].map(([a,b])=>h('tr',{},h('td',{},a),h('td',{},b))));
 const est=[['ref','Referencias','F3'],['orto','Ortogonal','F8'],['rej','Rejilla','F9'],['igu','Igualar','F4']];
@@ -35,6 +35,6 @@ let primera=true;function mide(){const w=$('w2'),a=w.clientWidth,b=w.clientHeigh
 const ro=new ResizeObserver(mide);ro.observe($('w2'));ro.observe($('w3'));
 const retema=()=>{leeTema();if(App.doc){paneles();pinta();V3.pide()}};const mo=new MutationObserver(retema);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',retema);
 const arranca=d=>{leeTema();if(innerWidth<=1000)$('panel').hidden=true;verModo('23');let g=d&&d.doc;if(!g)try{g=JSON.parse(localStorage.getItem('plano-a-pieza'))}catch{}
-  try{cargar(g&&Array.isArray(g.ents)&&g.ents.length?g:EJ.soporte(),true)}catch(e){console.error(e);cargar(EJ.soporte(),true)}mide();encuadra();Cmd.di();V3.inicia()};
+  try{cargar(g&&Array.isArray(g.ents)&&(g.ents.length||g.edit||(g.pieza&&(g.pieza.ops||[]).length+(g.pieza.esb||[]).length))?g:EJ.soporte(),true)}catch(e){console.error(e);cargar(EJ.soporte(),true)}mide();encuadra();Cmd.di();V3.inicia()};
 const hot=window.claude&&claude.hot;if(hot&&hot.snapshot)hot.snapshot(()=>({doc:App.doc}));hot&&hot.ready?hot.ready(arranca):arranca((hot&&hot.data)||{});
 }
