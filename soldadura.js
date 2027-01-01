@@ -37,16 +37,29 @@ ORD.soldadura={n:'Símbolo de soldadura',a:'sol',i:'M3 20L8 12H21M12 12V6L18 12M
   const v=yield{q:'Tipo de soldadura',ops:{A:'En ángulo',V:'En V',M:'Media V',I:'Bordes rectos',...(d0==='O'?{O:TIP[c.x.s][0]}:{})},def:d0};const s=LET[v.o]||c.x.s;if(s!==c.x.s){delete c.x.v;delete c.x.ac;delete c.y;c.x.s=s}
   const z=(yield{q:s==='ang'?(c.x.m==='z'?'Lado del cordón (z)':'Garganta del cordón (a)'):'Penetración',num:true,def:c.x.v||(s==='ang'?5:'completa')}).n;if(z>0)c.x.v=z;else delete c.x.v;
   const p=(yield{q:'Punta de la flecha: pincha la unión',pt:true}).p;if(!p)return;const ob=q=>({t:'S',k:'sim',p:[p,q],la:cotaCap(),...c}),q=(yield{q:'Dónde va el símbolo',pt:true,base:p,prev:q=>[ob(q)]}).p;if(!q)return;const e=ob(q);mete(e);guardaMem(e);App.elegir=[e.id];if(innerWidth>1000)$('panel').hidden=false}};
-ORD.cordon={n:'Cordón en sección',a:'cds',i:'M4 3V20H21M4 20H13L4 11ZM6 15V18M8 17V18',*f(){const z=(yield{q:'Garganta del cordón (a)',num:true,def:mem.cor2||(mem.sol&&mem.sol.x.s==='ang'&&mem.sol.x.m!=='z'&&mem.sol.x.v)||5}).n;if(!(z>0))return;mem.cor2=z;
-  for(;;){const a=yield{q:'Designa una chapa, por el lado del cordón',ent:'L',fin:'Terminar'};if(!a.e)return;const b=yield{q:'Designa la otra chapa, por el lado del cordón',ent:'L'};if(!b.e)return;const X=G.inter(a.e,b.e,true,true)[0];if(!X){aviso('Esas líneas son paralelas: ahí no hay rincón.');continue}
-    const u=(l,p)=>{const w=G.uni(G.sub(l.p[1],l.p[0])),s=(p[0]-X[0])*w[0]+(p[1]-X[1])*w[1]<0?-1:1;return[w[0]*s,w[1]*s]},m=u(a.e,a.p),n=u(b.e,b.p),th=Math.acos(Math.max(-1,Math.min(1,m[0]*n[0]+m[1]*n[1]))),k=z/Math.cos(th/2);if(!(k<z*20)){aviso('Con ese ángulo no cabe un cordón en rincón.');continue}
-    mete({t:'S',k:'cor',a:z,p:[X,G.add(X,m,k),G.add(X,n,k)],la:App.doc.capas.cont?'cont':App.capa});guardarHist()}}};
+/* lo que sale de marcar un cateto: lleva los clics a la chapa y busca el rincón y el lado sin material */
+const chapas=()=>sueltas().filter(e=>e.t==='L'&&(App.doc.capas[e.la]||{}).con&&G.dist(...e.p)>1e-3),cruz=(u,v)=>Math.abs(u[0]*v[1]-u[1]*v[0]),dirL=l=>G.uni(G.sub(l.p[1],l.p[0]));
+const recto=(a,b,escrito)=>{const d=G.dist(a,b);if(d<1e-6)return[a,b];const u=G.uni(G.sub(b,a)),t=8/App.v.z;let m=null;for(const l of chapas()){if(cruz(dirL(l),u)>.26)continue;const p=G.cerca(l,a),q=G.cerca(l,b),x=G.dist(p,a),y=G.dist(q,b);
+    if(escrito){if(x<1e-3){const w=dirL(l),s=w[0]*u[0]+w[1]*u[1]<0?-d:d;return[a,G.add(a,w,s)]}continue}
+    if(x<t&&y<t&&G.dist(p,q)>1e-3&&(!m||x+y<m.s))m={s:x+y,r:[p,q]}}
+  return m?m.r:[a,b]};
+const salidas=(a,b)=>{const u=G.uni(G.sub(b,a)),z=G.dist(a,b),o=[];for(const[p,q]of[[a,b],[b,a]])for(const l of chapas()){const w=dirL(l);if(cruz(w,u)<.17||G.dist(G.cerca(l,p),p)>.02)continue;for(const[k,s]of[[0,-1],[1,1]])if(G.dist(l.p[k],p)>Math.min(z,1)*.5){const r=G.add(p,w,s*z);if(!o.some(x=>G.dist(x[0],p)<.02&&G.dist(x[2],r)<.02))o.push([p,q,r])}}
+  const R=regs(),f=o.filter(t=>!G.caraEn(R,[0,1].map(i=>(t[0][i]+t[1][i]+t[2][i])/3)));if(f.length)return f;if(o.length)return o;
+  const n=[-u[1],u[0]];return[[a,b,G.add(a,n,z)],[a,b,G.add(a,n,-z)],[b,a,G.add(b,n,z)],[b,a,G.add(b,n,-z)]]};
+const garg=p=>G.dist(p[0],[(p[1][0]+p[2][0])/2,(p[1][1]+p[2][1])/2]);
+const cordon=p=>({t:'S',k:'cor',a:garg(p),p:p.map(q=>[...q]),la:App.doc.capas.cont?'cont':App.capa});
+ORD.cordon={n:'Cordón en sección',a:'cds',i:'M4 3V20H21M4 20H13L4 11ZM6 15V18M8 17V18',*f(){
+  for(;;){const a=(yield{q:'Primer punto del cateto (el rincón o la punta)',pt:true,fin:'Terminar'}).p;if(!a)return;
+    const ve=q=>{const c=recto(a,q);if(G.dist(...c)<1e-3)return[];const s=salidas(...c);return s.length===1?[cordon(s[0])]:[G.L(c[0],c[1])]};
+    const v=yield{q:'Segundo punto del cateto, o su medida',pt:true,base:a,prev:ve};if(!v.p)return;const c=recto(a,v.p,!('ig'in v));if(G.dist(...c)<1e-3){aviso('Los dos puntos son el mismo.');continue}
+    const s=salidas(...c);let t=s[0];if(s.length>1){const el=q=>s.map(x=>[G.dist([0,1].map(i=>(x[0][i]+x[1][i]+x[2][i])/3),q),x]).sort((x,y)=>x[0]-y[0])[0][1],w=(yield{q:'¿Hacia qué lado va el cordón?',pt:true,prev:q=>[cordon(el(q))]}).p;if(!w)return;t=el(w)}
+    const e=cordon(t);mete(e);if(!mem.sol)mem.sol=nuevo();if(mem.sol.x.s==='ang')mem.sol.x.v=+(mem.sol.x.m==='z'?G.dist(t[0],t[1]):e.a).toFixed(1);guardarHist()}}};
 INT.solflecha={n:'Soldadura',*f(){const e=App.doc.ents.find(x=>x.id===mem.solid);if(!e)return;const p=(yield{q:'Punta de la otra flecha',pt:true,base:e.p[1],prev:q=>[{...e,p:[...e.p,q]}]}).p;if(p)e.p.push(p);App.elegir=[e.id]}};
 {const v=Object.entries(ORD),s=['soldadura','cordon'];for(const[k]of v)delete ORD[k];for(const[k,o]of v){if(s.includes(k))continue;ORD[k]=o;if(k==='valor')for(const x of s)ORD[x]=v.find(q=>q[0]===x)[1]}} // en la barra, junto a las cotas
 for(const k of['soldadura','cordon']){ALIAS[k]=k;ALIAS[ORD[k].a]=k}ALIAS['cordón']='cordon';
 const guardaMem=e=>{const{lado,x,y,al,ob,pr}=e;mem.sol=JSON.parse(JSON.stringify({lado,x,y,al,ob,pr}))};
 /* ---- panel ---- */
-Sold.panel=e=>{const k=[];if(e.k==='cor'){k.push(campo('Garganta (a)',e.a,v=>{if(!(v>0))return;const f=v/e.a;e.a=v;for(const i of[1,2])e.p[i]=G.add(e.p[0],G.sub(e.p[i],e.p[0]),f)}));return k}
+Sold.panel=e=>{const k=[];if(e.k==='cor'){const z=G.dist(e.p[0],e.p[1]),f=k=>{e.a*=k;for(const i of[1,2])e.p[i]=G.add(e.p[0],G.sub(e.p[i],e.p[0]),k)};k.push(campo('Cateto (z)',z,v=>{if(v>0)f(v/z)}),campo('Garganta (a)',e.a,v=>{if(v>0)f(v/e.a)}));return k}
   const ya=f=>v=>{f(v);guardaMem(e)},chk=(l,o,q)=>h('label',{},l,h('input',{type:'checkbox',checked:!!o[q],onchange:x=>{if(x.target.checked)o[q]=true;else delete o[q];guardaMem(e);guardarHist()}})),opc=(l,o,q,ph)=>campo(l,o[q]>0?N(o[q]):'',ya(v=>{const n=typeof v==='number'?v:valor(v);if(n>0)o[q]=q==='n'?Math.round(n):n;else delete o[q]}),{placeholder:ph});
   const datos=x=>{const a=[elige('Tipo',x.s,Object.entries(TIP).map(([i,t])=>[i,t[0]]),ya(v=>{x.s=v;if(v!=='ang'&&x.m)delete x.m;if(v==='ang')x.m=x.m||'a'}))];if(x.s==='ang')a.push(elige('Se mide por',x.m||'a',[['a','Garganta (a)'],['z','Lado (z)']],ya(v=>{if(x.v>0&&v!==(x.m||'a'))x.v=+(v==='z'?x.v*Math.SQRT2:x.v/Math.SQRT2).toFixed(1);x.m=v})));
     a.push(opc(x.s==='ang'?(x.m==='z'?'Lado (mm)':'Garganta (mm)'):'Medida (mm)',x,'v',x.s==='ang'?'sin indicar':'completa'),elige('Acabado',x.ac||'',Object.entries(ACA),ya(v=>{if(v)x.ac=v;else delete x.ac})),opc('Nº de tramos',x,'n','uno'),opc('Largo (mm)',x,'l','toda la unión'),...(x.n>1?[opc('Separación (mm)',x,'e','sin indicar')]:[]));return a};
